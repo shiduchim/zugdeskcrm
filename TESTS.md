@@ -126,3 +126,4 @@ _Phone: multiple Google accounts → use Samsung Internet (or another browser) l
 - [x] Autopilot: one email per address (node: oneEmailPerAddress_); each email re-checks the person under a short lock right before sending (node: emailStillDue_).
 
 - [ ] Import inbox `Chat__Commands.csv` (15 organizations → Type=Organization) gets renamed "Imported … – 15 done"; they show in Settings → Separate lists → Organizations and are gone from Mom's list (2026-11-28).
+- Fixes 8-11 (2026-11-28): Back to new clears Attempts+CloseReason; Messages/Edit reload settings; helperBusy_ honors Released; addReferral checks phone2 duplicates. Check: card → Back to new on a closed contact shows 0 attempts.

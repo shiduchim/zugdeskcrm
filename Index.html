@@ -1208,7 +1208,7 @@ async function openMessages(){
   $('#sheetInner').innerHTML = sheetTop('Messages', 'openSettings()') + '<div class="loading">Loading…</div>';
   $('#sheet').classList.add('open');
   try{
-    await loadSet();
+    await loadSet(true);
     renderMessages(await run('api_previewMessages', msgLang, MSGEDIT, msgRef ? 'Rabbi Levi' : ''));
   }catch(e){ fail(e); }
 }
@@ -1234,7 +1234,7 @@ function renderMessages(p){
       <div class="row"><button class="btn" onclick="sendTestFromMessages()">Send test email to me</button></div></div>`;
   $('#sheet').scrollTop = 0;
 }
-function openEdit(gid){ edGroup = gid; renderEdit(); $('#sheet').scrollTop = 0; }
+async function openEdit(gid){ edGroup = gid; try{ await loadSet(true); }catch(e){ return fail(e); } renderEdit(); $('#sheet').scrollTop = 0; }
 function setMsgLang(l){ msgLang = l; renderEdit(); }
 function renderEdit(){
   const g = MSG_GROUPS.find(x => x.id === edGroup);

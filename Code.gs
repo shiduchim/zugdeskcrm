@@ -778,7 +778,7 @@ function api_setHot(id, on) {
 function applyResult_(s, db, c, action, channel, note, nextDate) {
     const r = RESULTS[action]; if (!r) throw new Error('Unknown action ' + action);
     const patch = { Status: r.status, LastContact: now_(), LastChannel: channel || c.LastChannel || '' };
-    if (action === 'reopen') { delete patch.LastContact; delete patch.LastChannel; }
+    if (action === 'reopen') { delete patch.LastContact; delete patch.LastChannel; patch.Attempts = ''; patch.CloseReason = ''; }
     // someone you're already talking with stays "Talking" (no attempts counted, never auto-closed)
     const keep = c.Status === 'Talking' && (action === 'sent' || action === 'noreach' || action === 'callback');
     if (keep) patch.Status = 'Talking';
@@ -938,8 +938,9 @@ function api_addReferral(byId, data) {
     const db = loadContacts_();
     const by = byId ? db.rows.find(r => r.ID === byId) : null;
     const byName = by ? by.Name : (data.byName || '');
-    const p1 = normPhone_(data.phone), em = String(data.email || '').trim().toLowerCase();
-    const dup = db.rows.find(c => (p1 && phonesOf_(c).some(p => p.intl === p1.intl)) || (em && String(c.Email).toLowerCase() === em));
+    const p1 = normPhone_(data.phone), p2 = normPhone_(data.phone2), em = String(data.email || '').trim().toLowerCase();
+    const mine = [p1, p2].filter(Boolean).map(p => p.intl);
+    const dup = db.rows.find(c => (mine.length && phonesOf_(c).some(p => mine.indexOf(p.intl) >= 0)) || (em && String(c.Email).toLowerCase() === em));
     if (dup) {
       if (byName && (dup.ReferredBy || '').indexOf(byName) < 0)
         patchContact_(db, dup, { ReferredBy: dup.ReferredBy ? dup.ReferredBy + ', ' + byName : byName });
@@ -948,7 +949,7 @@ function api_addReferral(byId, data) {
     }
     const id = nextId_(db);
     const row = C_HEADERS.map(h => ({
-      ID: id, Name: data.name || '', City: data.city || '', Phone1: p1 ? p1.local : (data.phone || ''), Phone2: data.phone2 || '', Email: data.email || '',
+      ID: id, Name: data.name || '', City: data.city || '', Phone1: p1 ? p1.local : (data.phone || ''), Phone2: p2 ? p2.local : (data.phone2 || ''), Email: data.email || '',
       Specialty: data.note || '', Languages: data.languages || '', Source: 'Referral', ReferredBy: byName, Status: 'New', Type: 'Shadchan'
     })[h] || '');
     db.sh.appendRow(row);
@@ -1791,8 +1792,13 @@ function helperBusy_() {
   const hs = helperSS_();
   if (hs) {
     const dayAgo = Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd HH:mm:ss');
-    hs.getSheetByName('Reservations').getDataRange().getValues().slice(1)
-      .forEach(r => { if (String(r[3]) === 'Active' && str_(r[2]) >= dayAgo) ids.push(String(r[0])); });
+    const held = {};   // same rule as the helper's holds_: newest Active per contact, a Release by the same helper ends it
+    hs.getSheetByName('Reservations').getDataRange().getValues().slice(1).forEach(r => {
+      const id = String(r[0]), who = str_(r[1]);
+      if (String(r[3]) === 'Active' && str_(r[2]) >= dayAgo) held[id] = who;
+      else if (held[id] === who) delete held[id];
+    });
+    Object.keys(held).forEach(id => ids.push(id));
     const done = parseInt(PropertiesService.getScriptProperties().getProperty('helper_synced') || '0', 10);
     hs.getSheetByName('Results').getDataRange().getValues().slice(1 + done).forEach(r => ids.push(String(r[2])));
   }
