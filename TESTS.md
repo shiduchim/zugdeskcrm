@@ -124,3 +124,5 @@ _Phone: multiple Google accounts → use Samsung Internet (or another browser) l
 - [x] Email reply: Do-not-contact / Not a fit stay Closed; Not reached / Wrong number reopen to Talking (node: replyKeepsClosed_). My shadchanim never shows Do-not-contact.
 - [x] Bounce matches whole address only (node: hasAddr_). Bounce / "Email didn't arrive" → New only if the last contact was by email.
 - [x] Autopilot: one email per address (node: oneEmailPerAddress_); each email re-checks the person under a short lock right before sending (node: emailStillDue_).
+
+- [ ] Import inbox `Chat__Commands.csv` (15 organizations → Type=Organization) gets renamed "Imported … – 15 done"; they show in Settings → Separate lists → Organizations and are gone from Mom's list (2026-11-28).
