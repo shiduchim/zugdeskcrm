@@ -9,8 +9,9 @@ Pushed + deployed (commits aca9da0, 21b5794, 7d47265; deploy of the last one not
 - **Queued, not yet applied:** `Chat__Commands.csv` in the Import inbox sets 15 organizations (C0013 C0115 C0472 C0174 C0175 C0515 C0476 C0263 C0077 C0357 C0488 C0482 C0368 C0497 C0261) to Type=Organization (off Mom's list, plan and email). The hourly job applies it and renames the file "Imported …". Next: check the file was renamed and Settings → Separate lists → Organizations shows 15.
 User's checks pending: reload app, My shadchanim + Mark as hot, Save date keeps notes, Today opens fast.
 
+Done 2026-11-28 (commit d592018): Opus review fixes 8-11 pushed, tests pass (57), deploy not yet seen.
+
 Next steps (in order):
-1. Opus review fixes 8-11: "Back to new" must reset Attempts + CloseReason; openMessages/openEdit use loadSet(true); helperBusy_ must honor Released rows (like holds_); api_addReferral must normalize/check phone2 for duplicates.
 2. Offered to user, no answer yet: move borderline C1576 (coach), C1585 (JRCC Toronto), C1578 (Zabrodsky) to Organization; set C1580 "said not active" aside.
 3. Step 2 of the shidduch-seeker plan: private Suggestions list (who was suggested, by which shadchan, status).
 4. Then the older plan below (bounce steps, email trail, reply box, send photo).
