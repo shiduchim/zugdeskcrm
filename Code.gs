@@ -1466,15 +1466,15 @@ function sendBatch_() {
   const t = today_();
   const fuDays = num_(s, 'FOLLOWUP_DAYS', 8);
 
-  // 1) one gentle follow-up to people who haven't written back
+  // follow-ups: one gentle follow-up to people who haven't written back (sent only AFTER all first emails)
   const followups = db.rows.filter(c => c.EmailStatus === 'Sent' && c.Status === 'Contacted' && c.LastChannel === 'Email' && c.NeedsReply !== 'YES' && isShadchan_(c)
     && c.EmailSentAt && c.EmailSentAt.slice(0, 10) <= addDays_(-fuDays) && !blocked_(c, dnc) && validEmail_(c.Email));
-  // 2) new emails, best leads first
+  // first emails, best leads first (sent before any follow-up)
   const fresh = db.rows.filter(c => (c.Status || 'New') === 'New' && isShadchan_(c) && !c.EmailStatus && validEmail_(c.Email) && !blocked_(c, dnc) && !busy.has(c.ID)
     && !(String(s.SKIP_ZUGDESK).toUpperCase() === 'YES' && c.InZugDesk === 'YES'));
   const fresh2 = oneEmailPerAddress_(emailOrder_(fresh, s), db.rows); // book contacts first, then best leads; one per inbox
 
-  const queue = followups.map(c => ({ c: c, fu: true })).concat(fresh2.map(c => ({ c: c, fu: false })));
+  const queue = fresh2.map(c => ({ c: c, fu: false })).concat(followups.map(c => ({ c: c, fu: true })));   // all first emails first, follow-ups only with the leftover budget
   for (const item of queue) {
     if (budget <= 0) break;
     const c = item.c;
