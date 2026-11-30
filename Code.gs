@@ -1852,6 +1852,7 @@ function helperSync_(rebuildList, opt) {
     for (let i = done; i < res.length; i++) {
       const r = { when: str_(res[i][0]), helper: str_(res[i][1]), id: str_(res[i][2]), result: str_(res[i][4]), next: str_(res[i][5]), notes: str_(res[i][6]), names: str_(res[i][7]) };
       const c = db.rows.find(x => x.ID === r.id), action = HELPER_ACTIONS[r.result];
+      try {   // one bad row is logged and skipped, it never blocks the rows after it
       if (c && r.result === 'note' && (r.notes || r.names)) {   // only a note: add it, status unchanged
         patchContact_(db, c, { Notes: (c.Notes ? c.Notes + '\n' : '') + today_() + ': ' + helperNote_(r) });
         log_(c, 'Helper: ' + r.helper, 'Note', r.notes);
@@ -1868,6 +1869,7 @@ function helperSync_(rebuildList, opt) {
         if (action === 'spoke' && r.next) patchContact_(db, c, { NeedsReply: 'YES', NextDate: today_() });
         if (r.names) saveSuggestions_(c, extractPeople(r.names, excludeFor_(c, s)), db);
       }
+      } catch (e) { log_(c || null, 'Helper: ' + r.helper, 'Helper result not applied', r.id + ' ' + r.result + ': ' + String(e).slice(0, 150)); }
       props.setProperty('helper_synced', String(i + 1));
       applied++;
     }

@@ -345,7 +345,7 @@ function cardHtml(x){
     ${x.why?`<div class="chips">${x.why.split(' · ').map(w=>`<span class="chip" dir="auto">${esc(w)}</span>`).join('')}</div>`:''}
     ${x.tip?`<div class="tag" dir="auto">${esc(t('tip'))} – ${esc(x.tip)}</div>`:''}`;
   if (x.by) return h + `<div class="tag">${esc(t('busy', {name: x.by}))}</div></div>`;
-  h += `<div class="row">${x.phones.map(p => `<a class="btn primary" href="tel:${esc(p.tel)}" onclick="hold('${x.id}')">${esc(t('call'))} ${esc(p.local)}</a>`).join('')}
+  h += `<div class="row">${x.phones.map(p => `<a class="btn primary" href="tel:${esc(p.tel)}" onclick="return callNow(event,'${x.id}','${esc(p.tel)}')">${esc(t('call'))} ${esc(p.local)}</a>`).join('')}
     ${x.phones.filter(p=>p.mobile).slice(0,1).map(p => `<a class="btn" href="https://wa.me/${esc(p.tel.replace('+',''))}" target="_blank" onclick="hold('${x.id}')">${esc(t('wa'))}</a>`).join('')}</div>`;
   if (!x.mine) h += nfOpen[x.id] ? `<label class="cl">${esc(t('nfQ'))}</label><div class="grid2">${['comm','org','young','other'].map(r =>
       `<button onclick="notFit('${x.id}','${r}')">${esc(t('nf_' + r))}</button>`).join('')}</div>`
@@ -405,7 +405,7 @@ function pastCard(p){
   let h = `<div class="card" id="p-${p.id}"><p class="name" dir="auto">${esc(nm)}</p>${nm !== p.name ? `<div class="muted orig" dir="auto">${esc(p.name)}</div>` : ''}
     ${city ? `<div class="muted" dir="auto">${esc(city)}</div>` : ''}<div class="muted" dir="auto">${esc(p.at)} · ${esc(how)}</div>
     ${p.notes.map(n => `<div class="pnote" dir="auto"><span class="muted">${esc(n.at)}</span> ${esc(n.text)}</div>`).join('')}
-    <div class="row">${p.tel ? `<a class="btn primary" href="tel:${esc(p.tel)}" ${live ? `onclick="hold('${p.id}')"` : ''}>${esc(t('callAgain'))} ${esc(p.phone)}</a>` : ''}
+    <div class="row">${p.tel ? `<a class="btn primary" href="tel:${esc(p.tel)}" ${live ? `onclick="return callNow(event,'${p.id}','${esc(p.tel)}')"` : ''}>${esc(t('callAgain'))} ${esc(p.phone)}</a>` : ''}
       ${f.open ? '' : `<button onclick="pOpen('${p.id}')">${esc(t('addNote'))}</button>`}</div>`;
   if (f.open) h += `<textarea id="pn-${p.id}" class="note" dir="auto" rows="3" oninput="pform['${p.id}'].text=this.value;grow(this)">${esc(f.text || '')}</textarea>
     <div class="hint">${esc(t('elSees'))}</div><button class="good save" onclick="pSave('${p.id}')">${esc(t('saveNote'))}</button>`;
@@ -421,6 +421,19 @@ async function pSave(id){
   catch(e){ if (b) b.disabled = false; fail(e); }
 }
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+/** Call: first hold the person (so two helpers never call the same one), then open the dialer. */
+async function callNow(ev, id, tel){
+  ev.preventDefault();
+  const x = D.items.find(i => i.id === id);
+  if (!x || x.mine) { location.href = 'tel:' + tel; if (x) hold(id); return false; }
+  try {
+    const r = await run('h_reserve', id);
+    if (!r.ok) { x.by = r.by; delete form[id]; toast(t('taken', {name: r.by})); render(); return false; }
+    location.href = 'tel:' + tel;
+    hold(id);
+  } catch(e){ fail(e); }
+  return false;
+}
 function hold(id){
   const x = D.items.find(i => i.id === id); if (!x || x.mine) return;
   x.mine = true; form[id] = form[id] || {}; D.past = (D.past || []).filter(p => p.id !== id);

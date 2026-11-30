@@ -105,9 +105,26 @@ function h_load(k) {
     profiles: { RU: cfg.PROFILE_RU || '', HE: cfg.PROFILE_HE || '', EN: cfg.PROFILE_EN || '' } };
 }
 
+/** The List row for this id as an object (or null). */
+function listRow_(id) {
+  const head = sh_('List').getRange(1, 1, 1, sh_('List').getLastColumn()).getValues()[0].map(String);
+  const v = rows_('List').find(r => str_(r[0]) === id);
+  if (!v) return null;
+  const row = {}; head.forEach((h, i) => (row[h] = str_(v[i]))); return row;
+}
+/** May this helper act on this person? Only people on her own list, or people she already finished (History). */
+function mayUse_(me, id) {
+  if (!/^C\d{4,}$/.test(String(id || ''))) throw new Error('Not on your list');
+  const row = listRow_(id);
+  if (row && canSee_(me, row)) return row;
+  if (rows_('Results').some(r => str_(r[2]) === id && str_(r[1]) === me.name)) return row;
+  throw new Error('Not on your list');
+}
+
 /** Tapping Call/WhatsApp holds the person for this helper. Someone else holding them → {ok:false, by}. */
 function h_reserve(k, id) {
   const me = who_(k);
+  mayUse_(me, id);
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     const h = holds_(rows_('Reservations'), Date.now())[id];
@@ -120,6 +137,7 @@ function h_reserve(k, id) {
 /** Give the person back (no result). */
 function h_release(k, id) {
   const me = who_(k);
+  mayUse_(me, id);
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
   try { sh_('Reservations').appendRow([id, me.name, now_(), 'Released']); return { ok: true }; }
   finally { lock.releaseLock(); }
@@ -167,6 +185,7 @@ function h_save(k, id, result, next, notes, names) {
   if (!noteOnly && RESULTS.indexOf(result) < 0) throw new Error('Unknown result');
   if (noteOnly && !String(notes || '').trim() && !String(names || '').trim()) throw new Error('Empty note');
   next = result === 'spoke' ? String(next || '').replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+  mayUse_(me, id);   // never someone outside her list (guessed IDs)
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     const row = rows_('List').find(r => str_(r[0]) === id);
