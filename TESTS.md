@@ -127,3 +127,10 @@ _Phone: multiple Google accounts → use Samsung Internet (or another browser) l
 
 - [ ] Import inbox `Chat__Commands.csv` (15 organizations → Type=Organization) gets renamed "Imported … – 15 done"; they show in Settings → Separate lists → Organizations and are gone from Mom's list (2026-11-28).
 - Fixes 8-11 (2026-11-28): Back to new clears Attempts+CloseReason; Messages/Edit reload settings; helperBusy_ honors Released; addReferral checks phone2 duplicates. Check: card → Back to new on a closed contact shows 0 attempts.
+
+## Fable safety review fixes (2026-11-30)
+- [ ] Autopilot: max 10 emails per hourly run; stops after 4 minutes; >3 "invalid" errors in one run stop the batch.
+- [ ] Follow-up skipped (contact → Wrote back) when the thread already has a real reply. First emails go before follow-ups.
+- [ ] Import inbox: empty Settings value is ignored; `reopen` only works on Closed; `set Status New` refused for active contacts; name must match 2 words.
+- [ ] Helper: Call opens the dialer only after the hold succeeds ("taken" toast otherwise) — check on Mom's iPhone that the dialer still opens.
+- [ ] Helper: a guessed ID outside her list → "Not on your list".
