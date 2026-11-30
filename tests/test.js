@@ -246,9 +246,12 @@ t('parseCommand_: refuses bad id, no name, unknown action, unsafe field, bad val
   assert.ok(!A.parseCommand_({ id: 'C0012', name: 'x', action: 'set', field: 'Status', value: 'Gone' }).ok);
   assert.ok(!A.parseCommand_({ id: 'C0012', name: 'x', action: 'set', field: 'NextDate', value: '1/12' }).ok);
   assert.ok(!A.parseCommand_({ id: 'C0012', name: 'x', action: 'note', value: '' }).ok);
+  assert.ok(!A.parseCommand_({ id: 'C0012', name: 'x', action: 'set', field: 'Name', value: '' }).ok);
 });
 t('nameMatches_: same words any order, refuses other names', () => {
-  assert.ok(A.nameMatches_('Larisa', 'Larisa Ivanova'));
+  assert.ok(!A.nameMatches_('Larisa', 'Larisa Ivanova'));   // one shared word is not enough for a 2-word name
+  assert.ok(A.nameMatches_('Ivanova Larisa', 'Larisa Ivanova'));
+  assert.ok(A.nameMatches_('"דורש"', '"דורש"'));
   assert.ok(A.nameMatches_('רחל יולפסאן', 'יולפסאן רחל'));
   assert.ok(!A.nameMatches_('Rivka', 'Larisa Ivanova'));
   assert.ok(!A.nameMatches_('', 'Larisa'));

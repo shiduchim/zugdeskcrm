@@ -1067,12 +1067,15 @@ function api_import(rows, source, type, commit) {
 
 /** Drive folder "zugdeskcrm – Import inbox": each CSV named "Source__Type.csv" is imported once, then renamed "Imported …". */
 function importInbox_() {
+  const mine = o => { try { const w = o.getOwner(); return !!w && w.getEmail().toLowerCase() === me_(); } catch (e) { return false; } };
   const it = DriveApp.getFoldersByName('zugdeskcrm – Import inbox');
-  if (!it.hasNext()) return;
-  const files = it.next().getFiles();
+  let folder = null;
+  while (it.hasNext()) { const x = it.next(); if (mine(x)) { folder = x; break; } }   // never a same-named folder someone shared
+  if (!folder) return;
+  const files = folder.getFiles();
   while (files.hasNext()) {
     const f = files.next(), name = f.getName();
-    if (/^Imported /.test(name) || !/\.csv$/i.test(name)) continue;
+    if (/^Imported /.test(name) || !/\.csv$/i.test(name) || !mine(f)) continue;
     const parts = name.replace(/\.csv$/i, '').split('__');
     if (/^settings$/i.test(parts[1] || '')) {
       try { const n = applySettings_(csvRows_(f.getBlob().getDataAsString('UTF-8')), parts[0]); f.setName('Imported ' + today_() + ' – ' + name + ' – ' + n + ' settings updated'); }
@@ -1102,7 +1105,7 @@ function applySettings_(rows, source) {
   const s = settings_(); let n = 0;
   rows.forEach(r => {
     const k = String(r.key || '').trim(), v = String(r.value == null ? '' : r.value).replace(/\r\n/g, '\n');
-    if (!TEXT_KEYS.test(k) || s[k] === v) return;
+    if (!TEXT_KEYS.test(k) || !v.trim() || s[k] === v) return;   // an empty value never blanks a text (profile, templates…)
     log_(null, 'Settings', 'Changed ' + k, 'from ' + source + '. Old value: ' + (s[k] || '(empty)'));
     setSetting_(k, v); n++;
   });
@@ -1143,6 +1146,7 @@ function parseCommand_(r) {
   if (action === 'note' && !value) return { ok: false, why: id + ' empty note' };
   if (action === 'set') {
     if (!field) return { ok: false, why: id + ' field not allowed "' + fk + '"' };
+    if (field === 'Name' && !value) return { ok: false, why: id + ' empty name' };
     if (field === 'Status' && CMD_STATUS.indexOf(value) < 0) return { ok: false, why: id + ' bad status' };
     if (field === 'NextDate' && value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) return { ok: false, why: id + ' date must be YYYY-MM-DD' };
     if (field === 'Lang' && value && ['HE','RU','EN'].indexOf(value) < 0) return { ok: false, why: id + ' Lang must be HE/RU/EN' };
@@ -1155,7 +1159,7 @@ function parseCommand_(r) {
 function nameMatches_(given, actual) {
   const w = x => String(x || '').toLowerCase().replace(/["'׳״.,()\-]/g, ' ').split(/\s+/).filter(Boolean);
   const g = w(given), a = w(actual);
-  return g.length > 0 && g.every(x => a.indexOf(x) >= 0);
+  return g.length >= Math.min(2, a.length) && g.length > 0 && g.every(x => a.indexOf(x) >= 0);   // 2 words when the name has 2+
 }
 
 function applyCommands_(rows, source) {
@@ -1183,12 +1187,15 @@ function applyCommand_(cmd, source) {
     patchContact_(db, c, { Status: 'Closed', CloseReason: cmd.value || 'Removed by owner', NextDate: '' });
     log_(c, 'Chat', 'Closed', (cmd.value || 'Removed by owner') + by);
   } else if (cmd.action === 'reopen') {
+    if (c.Status !== 'Closed') throw new Error('not closed (' + (c.Status || 'New') + ') – reopen is only for closed contacts');
     patchContact_(db, c, { Status: 'New', CloseReason: '' });
     log_(c, 'Chat', 'Reopened', by.trim());
   } else if (cmd.action === 'note') {
     patchContact_(db, c, { Notes: c.Notes ? c.Notes + '\n' + today_() + ': ' + cmd.value : today_() + ': ' + cmd.value });
     log_(c, 'Chat', 'Note added', cmd.value.slice(0, 200) + by);
   } else if (cmd.action === 'set') {
+    if (cmd.field === 'Status' && cmd.value === 'New' && c.Status !== 'Closed' && (c.Status || 'New') !== 'New')
+      throw new Error('already ' + c.Status + ' – would get a first email again');
     const old = c[cmd.field] || '';
     const v = /^(Phone1|Phone2)$/.test(cmd.field) && normPhone_(cmd.value) ? normPhone_(cmd.value).local : cmd.value;
     patchContact_(db, c, cmd.field === 'Email' ? Object.assign({ Email: v }, emailChangePatch_(c, v, today_())) : { [cmd.field]: v });
