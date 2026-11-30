@@ -271,6 +271,13 @@ t('mineList_: Talking + hot shadchanim, hot first, no closed/connectors', () => 
   assert.deepStrictEqual(L.map(c => c.ID), ['c', 'b', 'a']);
 });
 
+t('threadHasReply_: real reply counts; me, bounces and auto-replies do not', () => {
+  const me = 'me@gmail.com';
+  assert.strictEqual(A.threadHasReply_([{ from: 'Eli <me@gmail.com>', subject: 'Shidduch' }], me), false);
+  assert.strictEqual(A.threadHasReply_([{ from: 'me@gmail.com', subject: 'x' }, { from: 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>', subject: 'Delivery Status Notification (Failure)' }], me), false);
+  assert.strictEqual(A.threadHasReply_([{ from: 'me@gmail.com', subject: 'x' }, { from: 'Rivka <r@x.com>', subject: 'Automatic reply: Shidduch' }], me), false);
+  assert.strictEqual(A.threadHasReply_([{ from: 'me@gmail.com', subject: 'x' }, { from: 'Rivka <r@x.com>', subject: 'Re: Shidduch' }], me), true);
+});
 console.log(n + ' checks passed');
 
 // source line: book contacts only (referral wins)
@@ -391,5 +398,12 @@ t('replyKeepsClosed_: do-not-contact / not a fit stay closed; not reached reopen
 t('mineList_: leaves out Do-not-contact', () => {
   const L = A.mineList_([{ ID: 'a', Type: 'Shadchan', Status: 'Talking' }, { ID: 'b', Type: 'Shadchan', Status: 'Talking' }], c => c.ID === 'b');
   assert.deepStrictEqual(L.map(c => c.ID), ['a']);
+});
+t('threadHasReply_: real reply counts; me, bounces and auto-replies do not', () => {
+  const me = 'me@gmail.com';
+  assert.strictEqual(A.threadHasReply_([{ from: 'Eli <me@gmail.com>', subject: 'Shidduch' }], me), false);
+  assert.strictEqual(A.threadHasReply_([{ from: 'me@gmail.com', subject: 'x' }, { from: 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>', subject: 'Delivery Status Notification (Failure)' }], me), false);
+  assert.strictEqual(A.threadHasReply_([{ from: 'me@gmail.com', subject: 'x' }, { from: 'Rivka <r@x.com>', subject: 'Automatic reply: Shidduch' }], me), false);
+  assert.strictEqual(A.threadHasReply_([{ from: 'me@gmail.com', subject: 'x' }, { from: 'Rivka <r@x.com>', subject: 'Re: Shidduch' }], me), true);
 });
 console.log(n + ' checks passed');

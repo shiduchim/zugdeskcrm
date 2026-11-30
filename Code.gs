@@ -1411,17 +1411,24 @@ function composeEmail_(c, s, lang, followup) {
   return { subject: followup ? 'Re: ' + subject : subject, body: body };
 }
 
-/** Follow-up as a reply inside the first email's thread. Returns the sent message, or null to fall back to a new email. */
+/** Pure: did someone (not me, not a bounce, not an auto-reply) write in this thread? msgs = [{from, subject}]. Tested with node. */
+function threadHasReply_(msgs, me) {
+  return msgs.some(x => { const f = addr_(x.from); return f && f !== me && !isBounceMsg_(x.from, x.subject) && !isAutoReply_('', x.subject); });
+}
+
+/** Follow-up as a reply inside the first email's thread. Returns the sent message, 'replied' when the thread already
+ *  has a real reply (then no follow-up), or null to fall back to a new email. */
 function replyInThread_(c, m, lang, s) {
   const tid = (c.EmailThreadIds || '').split(',').filter(Boolean)[0];
   if (!tid) return null;
+  let d = null;
   try {
     const msgs = GmailApp.getThreadById(tid).getMessages();
-    const d = msgs[msgs.length - 1].createDraftReplyAll(m.body, { name: s.SENDER_NAME, htmlBody: toHtml_(m.body, lang, waOk_(s)) });
-    if (String(d.getMessage().getTo()).toLowerCase().indexOf(c.Email.trim().toLowerCase()) >= 0) return d.send();
-    d.deleteDraft();
-  } catch (e) {}
-  return null;
+    if (threadHasReply_(msgs.map(x => ({ from: x.getFrom(), subject: x.getSubject() })), me_())) return 'replied';
+    d = msgs[msgs.length - 1].createDraftReplyAll(m.body, { name: s.SENDER_NAME, htmlBody: toHtml_(m.body, lang, waOk_(s)) });
+    if (!hasAddr_(d.getMessage().getTo(), c.Email)) { d.deleteDraft(); return null; }
+  } catch (e) { try { if (d) d.deleteDraft(); } catch (e2) {} return null; }
+  return d.send();   // outside the try: if sending fails, the error stops the batch (no second, new email)
 }
 
 function sendBatch_() {
@@ -1444,6 +1451,7 @@ function sendBatch_() {
   // spread the day's emails over the remaining hours
   const hoursLeft = Math.max(1, num_(s, 'EMAIL_END_HOUR', 19) - hour);
   let budget = Math.min(cap - sentToday, Math.ceil((cap - sentToday) / hoursLeft));
+  budget = Math.min(budget, num_(s, 'EMAILS_PER_RUN', 10));   // small runs: never near Google's 6-minute limit
   if (budget <= 0) return;
   const bounces = parseInt(props.getProperty('bounce_' + today_()) || '0', 10);
   if (bounces >= num_(s, 'MAX_BOUNCES_PER_DAY', 5)) {
@@ -1475,8 +1483,11 @@ function sendBatch_() {
   const fresh2 = oneEmailPerAddress_(emailOrder_(fresh, s), db.rows); // book contacts first, then best leads; one per inbox
 
   const queue = fresh2.map(c => ({ c: c, fu: false })).concat(followups.map(c => ({ c: c, fu: true })));   // all first emails first, follow-ups only with the leftover budget
+  const started = Date.now();
+  let badAddr = 0;
   for (const item of queue) {
     if (budget <= 0) break;
+    if (Date.now() - started > 4 * 60 * 1000) break;   // stop well before the 6-minute limit; next hour continues
     const c = item.c;
     // hold the lock for this one email only (a few seconds), so an app tap can't change the person mid-send
     const lock = LockService.getScriptLock();
@@ -1487,12 +1498,19 @@ function sendBatch_() {
     let msg;
     try {
       const m = composeEmail_(c, s, lang, item.fu);
-      msg = (item.fu && replyInThread_(c, m, lang, s)) ||
+      const r = item.fu ? replyInThread_(c, m, lang, s) : null;
+      if (r === 'replied') {   // they already wrote back (missed by the reply check): no follow-up, show it to the owner
+        patchContact_(db, c, { EmailStatus: 'Replied', NeedsReply: 'YES', Status: 'Talking', NextDate: today_() });
+        log_(c, 'Email', 'Wrote back', 'found in the thread before the follow-up');
+        continue;
+      }
+      msg = r ||
         GmailApp.createDraft(c.Email.trim(), m.subject, m.body, { name: s.SENDER_NAME, htmlBody: toHtml_(m.body, lang, waOk_(s)) }).send();
     } catch (e) {
       const err = String(e);
       log_(c, 'Email', 'Send error', err.slice(0, 200));
-      if (/invalid (email|argument)/i.test(err)) { patchContact_(db, c, { EmailStatus: 'Error' }); continue; }   // only this address is bad
+      if (/invalid (email|argument)/i.test(err) && ++badAddr <= 3) { patchContact_(db, c, { EmailStatus: 'Error' }); continue; }   // only this address is bad
+      // more than 3 in one run = probably a Settings problem, not the addresses: stop without marking
       // quota, Gmail outage or a Settings problem: stop now, nobody is marked, next hour tries again
       props.setProperty('send_problem', 'Sending stopped on ' + now_() + ': ' + err.slice(0, 160) + ' — it will try again next hour.');
       break;
@@ -1992,4 +2010,4 @@ function api_newHelperLink(name) {
 }
 
 /* for local testing with node */
-if (typeof module !== 'undefined') module.exports = { emailStillDue_: emailStillDue_, oneEmailPerAddress_: oneEmailPerAddress_, hasAddr_: hasAddr_, mergeNotes_: mergeNotes_, replyKeepsClosed_: replyKeepsClosed_, resultDays_: resultDays_, mineList_: mineList_, settingsSections_: settingsSections_, settingsPatch_: settingsPatch_, toHtml_: toHtml_, emailCap_: emailCap_, mergePatch_: mergePatch_, isSeparate_: isSeparate_, helperPool_: helperPool_, helperNote_: helperNote_, helperTexts_: helperTexts_, srcGroup_: srcGroup_, emailOrder_: emailOrder_, sourceLine_: sourceLine_, HELPER_ACTIONS: HELPER_ACTIONS, scoreContact: scoreContact, normPhone_: normPhone_, extractPeople: extractPeople, isAutoReply_: isAutoReply_, sendBlock_: sendBlock_, emailChangePatch_: emailChangePatch_, pickTheirs_: pickTheirs_, addr_: addr_, isBounceFrom_: isBounceFrom_, isBounceMsg_: isBounceMsg_, bounceInfo_: bounceInfo_, oldEmails_: oldEmails_, ownText_: ownText_, planImport_: planImport_, csvRows_: csvRows_, parseCommand_: parseCommand_, nameMatches_: nameMatches_ };
+if (typeof module !== 'undefined') module.exports = { emailStillDue_: emailStillDue_, oneEmailPerAddress_: oneEmailPerAddress_, hasAddr_: hasAddr_, mergeNotes_: mergeNotes_, replyKeepsClosed_: replyKeepsClosed_, resultDays_: resultDays_, mineList_: mineList_, settingsSections_: settingsSections_, settingsPatch_: settingsPatch_, toHtml_: toHtml_, emailCap_: emailCap_, mergePatch_: mergePatch_, isSeparate_: isSeparate_, helperPool_: helperPool_, helperNote_: helperNote_, helperTexts_: helperTexts_, srcGroup_: srcGroup_, emailOrder_: emailOrder_, sourceLine_: sourceLine_, HELPER_ACTIONS: HELPER_ACTIONS, scoreContact: scoreContact, normPhone_: normPhone_, extractPeople: extractPeople, isAutoReply_: isAutoReply_, sendBlock_: sendBlock_, emailChangePatch_: emailChangePatch_, pickTheirs_: pickTheirs_, addr_: addr_, isBounceFrom_: isBounceFrom_, isBounceMsg_: isBounceMsg_, bounceInfo_: bounceInfo_, oldEmails_: oldEmails_, ownText_: ownText_, planImport_: planImport_, csvRows_: csvRows_, parseCommand_: parseCommand_, nameMatches_: nameMatches_, threadHasReply_: threadHasReply_ };
