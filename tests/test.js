@@ -281,6 +281,19 @@ t('threadHasReply_: real reply counts; me, bounces and auto-replies do not', () 
   assert.strictEqual(A.threadHasReply_([{ from: 'me@gmail.com', subject: 'x' }, { from: 'Rivka <r@x.com>', subject: 'Automatic reply: Shidduch' }], me), false);
   assert.strictEqual(A.threadHasReply_([{ from: 'me@gmail.com', subject: 'x' }, { from: 'Rivka <r@x.com>', subject: 'Re: Shidduch' }], me), true);
 });
+t('Yom Tov: dates match the Hebrew calendar; day before / of / after blocked', () => {
+  const f = new Intl.DateTimeFormat('en-u-ca-hebrew', { timeZone: 'UTC', month: 'long', day: 'numeric' });
+  const want = ['Nisan 15', 'Nisan 21', 'Sivan 6', 'Tishri 1', 'Tishri 2', 'Tishri 10', 'Tishri 15', 'Tishri 22'];
+  const norm = x => x.split(' ').sort().join(' ');
+  for (let y = 2000; y <= 2100; y++) A.yomTovDates_(y).forEach((d, i) => assert.strictEqual(norm(f.format(new Date(d.date + 'T12:00:00Z'))), norm(want[i]), y + ' ' + d.name));
+  assert.strictEqual(A.yomTovDates_(2027)[0].date, '2027-04-22');        // Pesach 2027
+  assert.ok(A.yomTovNear_('2027-04-21'));                               // day before
+  assert.ok(A.yomTovNear_('2027-04-23'));                               // day after
+  assert.strictEqual(A.yomTovNear_('2027-04-25'), '');                 // Chol HaMoed, not next to Yom Tov
+  assert.ok(A.yomTovNear_('2027-01-01') === '');
+  assert.ok(A.sendBlock_(3, 10, '2027-06-10', {}));                      // Erev Shavuot
+  assert.ok(A.yomTovNear_('2026-12-31') === '' && A.yomTovNear_('2027-09-30') === '');
+});
 console.log(n + ' checks passed');
 
 // source line: book contacts only (referral wins)
@@ -408,5 +421,18 @@ t('threadHasReply_: real reply counts; me, bounces and auto-replies do not', () 
   assert.strictEqual(A.threadHasReply_([{ from: 'me@gmail.com', subject: 'x' }, { from: 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>', subject: 'Delivery Status Notification (Failure)' }], me), false);
   assert.strictEqual(A.threadHasReply_([{ from: 'me@gmail.com', subject: 'x' }, { from: 'Rivka <r@x.com>', subject: 'Automatic reply: Shidduch' }], me), false);
   assert.strictEqual(A.threadHasReply_([{ from: 'me@gmail.com', subject: 'x' }, { from: 'Rivka <r@x.com>', subject: 'Re: Shidduch' }], me), true);
+});
+t('Yom Tov: dates match the Hebrew calendar; day before / of / after blocked', () => {
+  const f = new Intl.DateTimeFormat('en-u-ca-hebrew', { timeZone: 'UTC', month: 'long', day: 'numeric' });
+  const want = ['Nisan 15', 'Nisan 21', 'Sivan 6', 'Tishri 1', 'Tishri 2', 'Tishri 10', 'Tishri 15', 'Tishri 22'];
+  const norm = x => x.split(' ').sort().join(' ');
+  for (let y = 2000; y <= 2100; y++) A.yomTovDates_(y).forEach((d, i) => assert.strictEqual(norm(f.format(new Date(d.date + 'T12:00:00Z'))), norm(want[i]), y + ' ' + d.name));
+  assert.strictEqual(A.yomTovDates_(2027)[0].date, '2027-04-22');        // Pesach 2027
+  assert.ok(A.yomTovNear_('2027-04-21'));                               // day before
+  assert.ok(A.yomTovNear_('2027-04-23'));                               // day after
+  assert.strictEqual(A.yomTovNear_('2027-04-25'), '');                 // Chol HaMoed, not next to Yom Tov
+  assert.ok(A.yomTovNear_('2027-01-01') === '');
+  assert.ok(A.sendBlock_(3, 10, '2027-06-10', {}));                      // Erev Shavuot
+  assert.ok(A.yomTovNear_('2026-12-31') === '' && A.yomTovNear_('2027-09-30') === '');
 });
 console.log(n + ' checks passed');

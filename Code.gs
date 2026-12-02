@@ -13,7 +13,7 @@ const C_HEADERS = ['ID','Name','City','Sector','Specialty','Languages','Symbol',
   'EmailStatus','EmailSentAt','EmailFollowupAt','EmailThreadIds','EmailLastSeen','Lang','Boost','CrossedOut','InZugDesk','Notes',
   'AskedReferralsAt','Type','Helpers','Country','Hot'];
 const S_HEADERS = ['When','FromID','FromName','Name','Phone','Phone2','Email','Text','Status','ContactID'];
-const SCHEMA = '8';
+const SCHEMA = '9';
 
 /** Adds new tabs/columns/settings to an older sheet without touching existing data. */
 function schema_() {
@@ -57,6 +57,11 @@ function schema_() {
   if (s.EMAIL_RAMP === undefined) st.appendRow(['EMAIL_RAMP', 'YES', 'YES = start at EMAILS_PER_DAY and add that many each week until EMAILS_PER_DAY_MAX. NO = always EMAILS_PER_DAY.']);
   // v8: Hot = a shadchan who is actively working on a suggestion → checked in more often
   if (s.HOT_CHECKIN_DAYS === undefined) st.appendRow(['HOT_CHECKIN_DAYS', '10', 'Hot shadchanim (⭐): check in again after at most this many days.']);
+  // v9: photo sent automatically when a shadchan asks for it (decided by the scheduled Claude check → Photo__Commands.csv)
+  if (s.AUTO_PHOTO === undefined) st.appendRow(['AUTO_PHOTO', 'YES', 'YES = send my photo (Drive folder "zugdeskcrm – Profile") when a shadchan asks for it. NO = never.']);
+  if (s.PHOTO_TEXT_HE === undefined) st.appendRow(['PHOTO_TEXT_HE', 'שלום,\nמצורפת התמונה שלי, כפי שביקשת.\nתודה רבה!\n{sender}', 'Short line sent with the photo (Hebrew).']);
+  if (s.PHOTO_TEXT_RU === undefined) st.appendRow(['PHOTO_TEXT_RU', 'Здравствуйте,\nкак вы просили, прилагаю свою фотографию.\nБольшое спасибо!\n{sender}', 'Short line sent with the photo (Russian).']);
+  if (s.PHOTO_TEXT_EN === undefined) st.appendRow(['PHOTO_TEXT_EN', 'Hello,\nAs you asked, my photo is attached.\nThank you very much!\n{sender}', 'Short line sent with the photo (English).']);
   p.setProperty('schema', SCHEMA);
 }
 
@@ -709,6 +714,7 @@ function api_today(rebuild) {
     aside: db.rows.filter(c => /^set aside/i.test(c.Helpers || '') && c.Status !== 'Closed').map(c => Object.assign(card_(c, s),
       { asideBy: String(c.Helpers).replace(/^set aside:\s*/i, ''), asideWhy: ((c.Notes || '').split('\n').reverse().find(l => /Not for us/.test(l)) || '').replace(/^.*Not for us:\s*/, '') })),
     counts: counts,
+    photos: (() => { try { return recentPhotos_(); } catch (e) { return []; } })(),
     autoEmail: String(s.AUTO_EMAIL).toUpperCase() === 'ON',
     profiles: { HE: s.PROFILE_HE || '', RU: s.PROFILE_RU || '', EN: s.PROFILE_EN || '' },
     references: { HE: s.REFERENCES_HE || '', RU: s.REFERENCES_RU || '', EN: s.REFERENCES_EN || '' },
@@ -1142,7 +1148,7 @@ function parseCommand_(r) {
   const fk = String(r.field || '').trim(), field = CMD_FIELDS.find(f => f.toLowerCase() === fk.toLowerCase()) || '';
   if (!/^C\d{4,}$/.test(id)) return { ok: false, why: 'bad id "' + id + '"' };
   if (!name) return { ok: false, why: id + ' no name given' };
-  if (['close','reopen','delete','restore','note','set'].indexOf(action) < 0) return { ok: false, why: id + ' unknown action "' + action + '"' };
+  if (['close','reopen','delete','restore','note','set','sendphoto'].indexOf(action) < 0) return { ok: false, why: id + ' unknown action "' + action + '"' };
   if (action === 'note' && !value) return { ok: false, why: id + ' empty note' };
   if (action === 'set') {
     if (!field) return { ok: false, why: id + ' field not allowed "' + fk + '"' };
@@ -1200,6 +1206,13 @@ function applyCommand_(cmd, source) {
     const v = /^(Phone1|Phone2)$/.test(cmd.field) && normPhone_(cmd.value) ? normPhone_(cmd.value).local : cmd.value;
     patchContact_(db, c, cmd.field === 'Email' ? Object.assign({ Email: v }, emailChangePatch_(c, v, today_())) : { [cmd.field]: v });
     log_(c, 'Chat', 'Changed ' + cmd.field, 'to "' + v + '". Old value: ' + (old || '(empty)') + by);
+  } else if (cmd.action === 'sendphoto') {
+    if (!isShadchan_(c)) throw new Error('not a shadchan');
+    if (c.Status === 'Closed' || blocked_(c, dnc_())) throw new Error('closed or Do-not-contact');
+    if (photoSent_().indexOf(c.ID) >= 0) throw new Error('photo already sent');
+    const q = photoQueue_();
+    if (q.indexOf(c.ID) < 0) { q.push(c.ID); PropertiesService.getScriptProperties().setProperty('photo_queue', JSON.stringify(q)); }
+    log_(c, 'Email', 'Photo queued', (cmd.value || 'asked for a photo') + by);
   } else if (cmd.action === 'delete') {
     const del = ensureSheet_('Deleted', db.head.concat(['DeletedAt']));
     const dhead = del.getRange(1, 1, 1, del.getLastColumn()).getValues()[0].map(String);
@@ -1373,10 +1386,63 @@ function api_checkNow() { runJob_(scanReplies_); return api_status(); }
 function hourlyJob() {
   runJob_(() => {
     try { importInbox_(); } catch (e) { log_(null, 'Import', 'Import inbox error', String(e)); }
-    scanReplies_(); sendBatch_();
+    scanReplies_();
+    try { sendPhotos_(); } catch (e) { log_(null, 'Email', 'Photo send error', String(e).slice(0, 200)); }
+    sendBatch_();
     try { helperSync_(true); } catch (e) { log_(null, 'Helpers', 'Helper sync error', String(e).slice(0, 200)); }
     try { writeContactsIndex_(); } catch (e) { log_(null, 'Chat', 'Index error', String(e).slice(0, 200)); }
   });
+}
+
+/* ---------------- Photo on request ---------------- */
+function photoQueue_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('photo_queue') || '[]'); } catch (e) { return []; } }
+function photoSent_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('photo_sent') || '[]'); } catch (e) { return []; } }
+/** Newest image in the Drive folder "zugdeskcrm – Profile" (private; attached, never shared by link). */
+function profilePhoto_() {
+  const it = DriveApp.getFoldersByName('zugdeskcrm – Profile');
+  let best = null;
+  while (it.hasNext()) {
+    const files = it.next().getFiles();
+    while (files.hasNext()) { const f = files.next(); if (/^image\//.test(f.getMimeType()) && (!best || f.getLastUpdated() > best.getLastUpdated())) best = f; }
+  }
+  return best;
+}
+/** Sends queued photos as a reply in the shadchan's own thread. Same days/hours as the email autopilot
+ *  (Sun–Thu, 9–19, no Shabbat, no Yom Tov ± 1 day), but works even when the autopilot is OFF. Once per person. */
+function sendPhotos_() {
+  const props = PropertiesService.getScriptProperties();
+  let q = photoQueue_();
+  if (!q.length) return;
+  const s = settings_();
+  if (/^no$/i.test(String(s.AUTO_PHOTO || 'YES').trim())) return;
+  const now = new Date(), hour = parseInt(Utilities.formatDate(now, TZ, 'H'), 10);
+  if (list_(s, 'EMAIL_DAYS').indexOf(Utilities.formatDate(now, TZ, 'EEE')) < 0 || canSendNow_(s)) return;
+  if (hour < num_(s, 'EMAIL_START_HOUR', 9) || hour >= num_(s, 'EMAIL_END_HOUR', 19)) return;
+  const photo = profilePhoto_();
+  if (!photo) { log_(null, 'Email', 'Photo not sent', 'no image in Drive folder "zugdeskcrm – Profile"'); return; }
+  const blob = photo.getBlob(), db = loadContacts_(), dnc = dnc_(), sent = photoSent_();
+  const save = () => { props.setProperty('photo_queue', JSON.stringify(q)); props.setProperty('photo_sent', JSON.stringify(sent)); };
+  q.slice(0, 10).forEach(id => {
+    q = q.filter(x => x !== id);
+    const c = db.rows.find(x => x.ID === id);
+    if (!c || sent.indexOf(id) >= 0) return save();
+    if (c.Status === 'Closed' || blocked_(c, dnc) || !isShadchan_(c)) { log_(c, 'Email', 'Photo not sent', 'closed / Do-not-contact / not a shadchan'); return save(); }
+    const theirs = theirLastMessage_(c);
+    if (!theirs) { log_(c, 'Email', 'Photo not sent', 'no email from them to reply to'); return save(); }
+    const lang = pickLang_(c, s);
+    const body = fill_(s['PHOTO_TEXT_' + lang] || s.PHOTO_TEXT_HE || '{sender}', { sender: s.SENDER_NAME });
+    theirs.reply(body, { name: s.SENDER_NAME, htmlBody: toHtml_(body, lang, waOk_(s)), attachments: [blob.copyBlob()] });   // a Gmail error stops the run before save(): the person stays queued for next hour
+    sent.push(id); save(); countSend_();
+    patchContact_(db, c, { LastContact: now_(), LastChannel: 'Email' });
+    log_(c, 'Email', 'Photo sent', lang);
+  });
+}
+/** Today: photos sent in the last 3 days (from the Log). */
+function recentPhotos_() {
+  const sh = ss_().getSheetByName('Log'), n = sh.getLastRow();
+  if (n < 2) return [];
+  const from = Math.max(2, n - 400), vals = sh.getRange(from, 1, n - from + 1, 5).getValues(), since = addDays_(-3);
+  return vals.filter(r => r[4] === 'Photo sent' && String(r[0]).slice(0, 10) >= since).map(r => ({ id: String(r[1]), name: String(r[2]), when: String(r[0]).slice(0, 16) })).reverse();
 }
 
 /** Runs Gmail work at most once at a time, WITHOUT the script lock (taps in the app use that lock). */
@@ -1559,6 +1625,37 @@ function bumpBounce_() {
 function sendBlock_(dow, hour, date, s) {
   if (dow === 6 || (dow === 5 && hour >= 12)) return 'No sending on Shabbat (Friday 12:00 until Saturday night)';
   if (list_(s, 'SKIP_DATES').indexOf(date) >= 0) return 'Today is in SKIP_DATES (Yom Tov / fast day) — no sending today';
+  const yt = yomTovNear_(date);
+  if (yt) return 'No sending today: ' + yt;
+  return '';
+}
+
+/* Israeli Yom Tov dates, computed (no yearly list to update). Checked against the Hebrew calendar for 1950–2150 with node. */
+function hebElapsed_(y) {
+  const m = Math.floor((235 * y - 234) / 19), parts = 12084 + 13753 * m, d = 29 * m + Math.floor(parts / 25920);
+  return (3 * (d + 1)) % 7 < 3 ? d + 1 : d;
+}
+function roshHashanaRd_(y) {
+  const a = hebElapsed_(y - 1), b = hebElapsed_(y), c = hebElapsed_(y + 1);
+  return -1373427 + b + (c - b === 356 ? 2 : b - a === 382 ? 1 : 0);
+}
+function rdIso_(rd) { return new Date((rd - 719163) * 864e5).toISOString().slice(0, 10); }
+/** Pure: Yom Tov days in Israel for a Gregorian year → [{date, name}]. */
+function yomTovDates_(gy) {
+  const rh = roshHashanaRd_(gy + 3761), pes = rh - 163;   // 15 Nisan is always 163 days before the next Rosh Hashana
+  return [[pes, 'Pesach'], [pes + 6, 'Shvii shel Pesach'], [pes + 50, 'Shavuot'], [rh, 'Rosh Hashana'], [rh + 1, 'Rosh Hashana'],
+    [rh + 9, 'Yom Kippur'], [rh + 14, 'Sukkot'], [rh + 21, 'Shemini Atzeret']].map(x => ({ date: rdIso_(x[0]), name: x[1] }));
+}
+/** Pure: '' or why this date is blocked — a Yom Tov day, the day before or the day after (owner's rule). date = 'yyyy-MM-dd'. */
+function yomTovNear_(date) {
+  const t = Date.parse(date + 'T12:00:00Z'), y = Number(date.slice(0, 4));
+  const all = yomTovDates_(y - 1).concat(yomTovDates_(y), yomTovDates_(y + 1));
+  for (let i = 0; i < all.length; i++) {
+    const diff = Math.round((t - Date.parse(all[i].date + 'T12:00:00Z')) / 864e5);
+    if (diff === 0) return all[i].name;
+    if (diff === -1) return 'day before ' + all[i].name;
+    if (diff === 1) return 'day after ' + all[i].name;
+  }
   return '';
 }
 function canSendNow_(s) {
@@ -2019,4 +2116,4 @@ function api_newHelperLink(name) {
 }
 
 /* for local testing with node */
-if (typeof module !== 'undefined') module.exports = { emailStillDue_: emailStillDue_, oneEmailPerAddress_: oneEmailPerAddress_, hasAddr_: hasAddr_, mergeNotes_: mergeNotes_, replyKeepsClosed_: replyKeepsClosed_, resultDays_: resultDays_, mineList_: mineList_, settingsSections_: settingsSections_, settingsPatch_: settingsPatch_, toHtml_: toHtml_, emailCap_: emailCap_, mergePatch_: mergePatch_, isSeparate_: isSeparate_, helperPool_: helperPool_, helperNote_: helperNote_, helperTexts_: helperTexts_, srcGroup_: srcGroup_, emailOrder_: emailOrder_, sourceLine_: sourceLine_, HELPER_ACTIONS: HELPER_ACTIONS, scoreContact: scoreContact, normPhone_: normPhone_, extractPeople: extractPeople, isAutoReply_: isAutoReply_, sendBlock_: sendBlock_, emailChangePatch_: emailChangePatch_, pickTheirs_: pickTheirs_, addr_: addr_, isBounceFrom_: isBounceFrom_, isBounceMsg_: isBounceMsg_, bounceInfo_: bounceInfo_, oldEmails_: oldEmails_, ownText_: ownText_, planImport_: planImport_, csvRows_: csvRows_, parseCommand_: parseCommand_, nameMatches_: nameMatches_, threadHasReply_: threadHasReply_ };
+if (typeof module !== 'undefined') module.exports = { emailStillDue_: emailStillDue_, oneEmailPerAddress_: oneEmailPerAddress_, hasAddr_: hasAddr_, mergeNotes_: mergeNotes_, replyKeepsClosed_: replyKeepsClosed_, resultDays_: resultDays_, mineList_: mineList_, settingsSections_: settingsSections_, settingsPatch_: settingsPatch_, toHtml_: toHtml_, emailCap_: emailCap_, mergePatch_: mergePatch_, isSeparate_: isSeparate_, helperPool_: helperPool_, helperNote_: helperNote_, helperTexts_: helperTexts_, srcGroup_: srcGroup_, emailOrder_: emailOrder_, sourceLine_: sourceLine_, HELPER_ACTIONS: HELPER_ACTIONS, scoreContact: scoreContact, normPhone_: normPhone_, extractPeople: extractPeople, isAutoReply_: isAutoReply_, sendBlock_: sendBlock_, yomTovDates_: yomTovDates_, yomTovNear_: yomTovNear_, emailChangePatch_: emailChangePatch_, pickTheirs_: pickTheirs_, addr_: addr_, isBounceFrom_: isBounceFrom_, isBounceMsg_: isBounceMsg_, bounceInfo_: bounceInfo_, oldEmails_: oldEmails_, ownText_: ownText_, planImport_: planImport_, csvRows_: csvRows_, parseCommand_: parseCommand_, nameMatches_: nameMatches_, threadHasReply_: threadHasReply_ };

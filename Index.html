@@ -496,6 +496,9 @@ function renderToday(){
       + `<div class="sub" dir="auto">${esc([c.city, c.specialty].filter(Boolean).join(' • '))}</div><div class="sub" dir="auto">${esc(c.asideBy)}: ${esc(c.asideWhy || 'Not for us')}</div>`
       + `<div class="actions"><button class="btn" onclick="asideAgree('${c.id}')">Agree, set aside</button><button class="btn quiet" onclick="asideKeep('${c.id}')">Keep</button></div></div>`).join('');
   }
+  if ((T.photos||[]).length){
+    h += `<h2>Your photo was sent</h2>` + T.photos.map(p => `<div class="card" onclick="openContact('${p.id}')"><div class="name" dir="auto">${esc(p.name)}</div><div class="sub">Photo sent by email · ${esc(p.when)}</div></div>`).join('');
+  }
   if (T.suggestions.length){
     h += `<h2>Recommended to you — add with one tap</h2>` + T.suggestions.map(sugCard).join('');
   }

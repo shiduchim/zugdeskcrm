@@ -134,3 +134,5 @@ _Phone: multiple Google accounts → use Samsung Internet (or another browser) l
 - [ ] Import inbox: empty Settings value is ignored; `reopen` only works on Closed; `set Status New` refused for active contacts; name must match 2 words.
 - [ ] Helper: Call opens the dialer only after the hold succeeds ("taken" toast otherwise) — check on Mom's iPhone that the dialer still opens.
 - [ ] Helper: a guessed ID outside her list → "Not on your list".
+- [ ] Photo on request: `Photo__Commands.csv` (id,name,sendphoto) → Log "Photo queued" → next hourly run (Sun–Thu 9–19, not Yom Tov ±1) replies in her thread with the photo from "zugdeskcrm – Profile"; Today shows "Your photo was sent"; second command for the same person fails "photo already sent".
+- [x] Yom Tov (Israel, computed): Yom Tov day, day before and day after block all sending (node test vs Hebrew calendar 2000–2100).
