@@ -69,13 +69,28 @@ function holds_(res, nowMs) {
   return out;
 }
 
+/** Pure: people this helper tapped Call on and never gave back – they stay in her "After call" tab until she saves a result (no time limit). */
+function myOpen_(res, results, name) {
+  const at = {};
+  res.forEach(r => {
+    if (str_(r[1]) !== name) return;
+    const id = str_(r[0]), st = str_(r[3]);
+    if (st === 'Active') at[id] = str_(r[2]); else if (st === 'Released') delete at[id];
+  });
+  results.forEach(r => {   // a saved result (not a note alone) after the call closes it
+    const id = str_(r[2]);
+    if (at[id] && str_(r[1]) === name && str_(r[4]) !== 'note' && str_(r[0]) >= at[id]) delete at[id];
+  });
+  return new Set(Object.keys(at));
+}
+
 function h_load(k) {
   const me = who_(k);
   const head = sh_('List').getRange(1, 1, 1, sh_('List').getLastColumn()).getValues()[0].map(String);
   const cfg = {}; rows_('Config').forEach(r => (cfg[str_(r[0])] = str_(r[1])));
   const texts = {}; rows_('Texts').forEach(r => { if (r[0] && String(r[1]).trim()) texts[str_(r[0])] = str_(r[1]); });
-  const holds = holds_(rows_('Reservations'), Date.now());
-  const results = rows_('Results');
+  const resv = rows_('Reservations'), holds = holds_(resv, Date.now());
+  const results = rows_('Results'), open = myOpen_(resv, results, me.name);
   const builtAt = cfg.BuiltAt || '';
   const doneSince = new Set(), tips = {};
   results.forEach(r => {
@@ -92,13 +107,13 @@ function h_load(k) {
     if (row.ID) listIds.add(row.ID);
     if (!row.ID || doneSince.has(row.ID) || !canSee_(me, row)) return;
     const h = holds[row.ID];
-    const mine = !!(h && h.helper === me.name);
+    const mine = h ? h.helper === me.name : open.has(row.ID);   // someone else's fresh hold wins; otherwise my old calls stay mine
     items.push({ id: row.ID, src: row.Source || '', country: row.Country || '', name: row.Name, city: row.City, langs: row.Languages, hours: row.Hours, spec: row.Specialty, why: row.Why,
       phones: [[row.Phone1, row.Tel1, row.Mobile1], [row.Phone2, row.Tel2, row.Mobile2]].filter(p => p[0]).map(p => ({ local: p[0], tel: p[1], mobile: p[2] === 'YES' })),
       mine: mine, by: h && !mine ? h.helper : '', tip: tips[row.ID] || '',
       tr: col ? { name: T(row.Name), city: T(row.City), spec: T(row.Specialty), why: String(row.Why || '').split(' · ').map(w => T(w) || w).join(' · ') } : null });
   });
-  const heldByMe = new Set(Object.keys(holds).filter(id => holds[id].helper === me.name));
+  const heldByMe = new Set(Object.keys(holds).filter(id => holds[id].helper === me.name).concat([...open].filter(id => !holds[id])));
   const past = past_(results, me.name, heldByMe, new Set(String(cfg.NoCall || '').split(',').filter(Boolean)), listIds);
   past.forEach(p => { p.tr = col ? { name: T(p.name), city: T(p.city) } : null; });
   return { me: me, items: items, texts: texts, past: past, customs: customs_(results, me.name), profile: cfg['PROFILE_' + me.lang] || cfg.PROFILE_HE || '',
@@ -205,4 +220,4 @@ function h_save(k, id, result, next, notes, names) {
 }
 
 /* for local testing with node */
-if (typeof module !== 'undefined') module.exports = { canSee_: canSee_, holds_: holds_, customs_: customs_, past_: past_, API_: API_ };
+if (typeof module !== 'undefined') module.exports = { canSee_: canSee_, holds_: holds_, customs_: customs_, past_: past_, myOpen_: myOpen_, API_: API_ };

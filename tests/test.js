@@ -75,6 +75,11 @@ t('csvRows_ + planImport_: quoted commas, BOM, Lang kept only if HE/RU/EN', () =
 
 // ---------- helpers ----------
 const H = require('../helper/Code.gs');
+t('myOpen_: old calls stay in After call until a result (not a note) or give-back', () => {
+  const res = [['C1','Mom','2026-11-30 20:00','Active'],['C2','Mom','2026-11-30 20:05','Active'],['C2','Mom','2026-11-30 20:06','Released'],['C3','Mom','2026-11-30 20:07','Active'],['C4','Ann','2026-11-30 20:07','Active']];
+  const rs = [['2026-11-30 20:10','Mom','C3','x','spoke'],['2026-11-30 20:11','Mom','C1','x','note']];
+  assert.deepStrictEqual([...H.myOpen_(res, rs, 'Mom')], ['C1']);
+});
 t('helperPool_: only shadchanim with a phone, not "Only me", not blocked, not handled today', () => {
   const rows = [
     { ID: 'C1', Name: 'A', Type: 'Shadchan', Status: 'New', Phone1: '050-1234567', Languages: 'ר' },

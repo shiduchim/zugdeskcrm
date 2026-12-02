@@ -140,3 +140,4 @@ _Phone: multiple Google accounts → use Samsung Internet (or another browser) l
 - Fill from replies: a reply with a From name renames a contact whose Name was just her email; a referral's phone is never taken as hers; real names are never overwritten (node test `fillFromReply_`). Live: Log shows "Filled from email".
 - Rest: no hourly job / backup Friday 12:00 – Saturday night and Yom Tov ± 1 day; next run searches Gmail back to the last scan (node test `restBlock_ / scanDays_`).
 - Suggestions: Settings → Suggestions → add one, change status, save notes; contact card → Suggestions from this shadchan shows only hers; chat command `suggestion` adds a row (Log 'Suggestion added').
+- Helpers: a person the helper tapped Call on stays in her After call tab after 24h until she saves a result or gives them back (myOpen_).
