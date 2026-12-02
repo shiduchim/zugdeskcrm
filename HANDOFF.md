@@ -17,7 +17,7 @@ User checks pending: Mom's iPhone — Call still opens the dialer (iOS may block
 Not done: formula-prefix escaping (skipped: sheets are text format). Follow-up email text not yet seen by Claude (Settings → Messages).
 
 Next steps (in order):
-1. Offered, no answer: C1576 (coach), C1585 (JRCC Toronto), C1578 (Zabrodsky) → Organization; C1580 "said not active" set aside.
+1. Queued 2026-12-02: `Chat 2026-12-02 orgs__Commands.csv` → C1576, C1578, C1585 = Organization; C1580 closed "Not active". Check it was renamed "4 done".
 2. Private Suggestions list (who was suggested, by which shadchan, status).
 3. Then the older plan below (bounce steps, email trail, reply box, send photo).
 
