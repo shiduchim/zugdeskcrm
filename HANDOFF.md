@@ -1,21 +1,19 @@
 # Handoff
-_Last updated: 2026-11-28_
+_Last updated: 2026-12-02_
 
-## Now (2026-11-26..28) — shipped, waiting for the user's checks
-Pushed + deployed (commits aca9da0, 21b5794, 7d47265; deploy of the last one not yet seen by Claude):
-- **My shadchanim** card on Today + ⭐ Hot (`Hot` column, `api_setHot`, HOT_CHECKIN_DAYS=10).
-- **Speed:** Today no longer rebuilds/translates the helpers' list; spreadsheets opened once per run; history reads only that person's Log lines.
-- **Opus review fixes 1-7** (notes never overwritten, closed stays closed, exact bounce address match, bounce→New only if last contact was email, one email per address, autopilot re-checks each person under a short lock).
-- **Queued, not yet applied:** `Chat__Commands.csv` in the Import inbox sets 15 organizations (C0013 C0115 C0472 C0174 C0175 C0515 C0476 C0263 C0077 C0357 C0488 C0482 C0368 C0497 C0261) to Type=Organization (off Mom's list, plan and email). The hourly job applies it and renames the file "Imported …". Next: check the file was renamed and Settings → Separate lists → Organizations shows 15.
-User's checks pending: reload app, My shadchanim + Mark as hot, Save date keeps notes, Today opens fast.
-
-Done 2026-11-28 (commit d592018): Opus review fixes 8-11 pushed, tests pass (57), deploy not yet seen.
+## Now (2026-12-02) — Fable review fixes live, waiting for user checks
+Live (deploy 091e775 OK; helper page copied to zugdeskcrm.helper):
+- Autopilot: first emails before follow-ups; max 10/run, 4-min stop; >3 invalid errors stop the batch; no follow-up if the thread already has a reply (→ Wrote back).
+- Import/commands: empty Settings values ignored; reopen only Closed; no Status New for active; 2-word name match; only my own Import inbox folder/files.
+- Helper: acts only on own list/history; Call holds before dialing; one bad result no longer blocks the sync.
+- Queued 2026-11-30: `Chat__Commands.csv` sets 12 quoted-name Book entries (C0084 C0086 C0089 C0144 C0164 C0168 C0231 C0244 C0290 C0334 C0392 C0458) to Organization. Check it was renamed "12 done". C0144/C0164 may be real shadchaniot — user may want them back.
+User checks pending: Mom's iPhone — Call still opens the dialer (iOS may block the delayed tel: link; if so, fallback = open dialer first, hold in background). Also older: My shadchanim + Hot, Save date keeps notes, Today fast.
+Not done: formula-prefix escaping (skipped: sheets are text format). Follow-up email text not yet seen by Claude (Settings → Messages).
 
 Next steps (in order):
-2. Offered to user, no answer yet: move borderline C1576 (coach), C1585 (JRCC Toronto), C1578 (Zabrodsky) to Organization; set C1580 "said not active" aside.
-3. Step 2 of the shidduch-seeker plan: private Suggestions list (who was suggested, by which shadchan, status).
-4. Then the older plan below (bounce steps, email trail, reply box, send photo).
-Known: no Russian-speaking person on Mom's list has replied or been emailed (all 636 are New; 6 Russian-related have an email, so the autopilot could email them before Mom calls).
+1. Offered, no answer: C1576 (coach), C1585 (JRCC Toronto), C1578 (Zabrodsky) → Organization; C1580 "said not active" set aside.
+2. Private Suggestions list (who was suggested, by which shadchan, status).
+3. Then the older plan below (bounce steps, email trail, reply box, send photo).
 
 ## Now (2026-11-25/26) — email + bounce work (from ClickCRM ideas)
 Done and live (commits up to a6f7ca6, deploy OK):
