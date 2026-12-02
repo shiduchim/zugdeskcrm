@@ -1825,6 +1825,7 @@ function scanReplies_() {
           const own = ownText_(m.getPlainBody() || '', s);
           preview = own.slice(0, 200);
           if (STOP_WORDS.test(own.slice(0, 600))) stopHint = true;
+          try { applyFill_(db, c, m.getFrom(), own, s); } catch (e) {}
           saveSuggestions_(c, extractPeople(own, excludeFor_(c, s)), db);
           m.getAttachments({ includeInlineImages: false }).forEach(a => {
             const f = folder.createFile(a.copyBlob()).setName(c.Name + ' – ' + a.getName());
@@ -1853,6 +1854,67 @@ function scanReplies_() {
     }
   }
   scanBounces_(db);
+  try { fillCatchUp_(db, s); } catch (e) { log_(null, 'Email', 'Fill catch-up error', String(e).slice(0, 200)); }
+}
+
+/* ---------------- Fill empty contact fields from a reply ---------------- */
+/** Name from the From header, her own phone from her own text. Only empty fields (or a Name that is just an email). Pure; tested with node.
+ *  mine = Set of our own intl numbers (never taken). */
+function fillFromReply_(c, from, own, mine) {
+  const patch = {};
+  const disp = String(from || '').replace(/<[^>]*>/g, '').replace(/["']/g, '').replace(/\s+/g, ' ').trim();
+  const nameIsEmail = !String(c.Name || '').trim() || /@/.test(c.Name);
+  if (nameIsEmail && disp && !/@/.test(disp) && /\p{L}{2}/u.test(disp) && disp.length <= 60) patch.Name = disp;
+  if (!String(c.Phone1 || '').trim() || !String(c.Phone2 || '').trim()) {
+    const known = new Set([c.Phone1, c.Phone2].map(normPhone_).filter(Boolean).map(p => p.intl));
+    const nameWords = (patch.Name || c.Name || '').toLowerCase().split(/[\s.@_-]+/).filter(w => w.length >= 2);
+    const hers = extractPeople(own, { phones: new Set(mine), emails: new Set() }).filter(p => {
+      if (!p.phone) return false;
+      const n = p.name.toLowerCase();
+      // her own number: no name before it, her own name, or "call me / my number"
+      return !n || nameWords.some(w => n.indexOf(w) >= 0) || /(^|\s)(me|my|mine)(\s|$)|אלי|לי|שלי|мне|мой|мою|меня/i.test(n);
+    });
+    const p = hers.length ? normPhone_(hers[0].phone) : null;
+    if (p && !known.has(p.intl)) {
+      if (!String(c.Phone1 || '').trim()) patch.Phone1 = p.local; else patch.Phone2 = p.local;
+      if (!String(c.Country || '').trim()) patch.Country = /^972/.test(p.intl) ? 'Israel' : 'USA';
+    }
+  }
+  return patch;
+}
+function myPhones_(s) {
+  return [s.MY_PHONE, s.MY_WHATSAPP].map(x => normPhone_(String(x || '').trim())).filter(Boolean).map(p => p.intl);
+}
+function applyFill_(db, c, from, own, s) {
+  const patch = fillFromReply_(c, from, own, myPhones_(s));
+  const keys = Object.keys(patch);
+  if (!keys.length) return;
+  const old = c.Name;
+  patchContact_(db, c, patch);
+  log_(c, 'Email', 'Filled from email', keys.map(k => k + ': ' + patch[k] + (k === 'Name' ? ' (was ' + old + ')' : '')).join(', '));
+}
+/** One-time catch-up: contacts whose Name is still an email, from their past threads. 30 per run until done. */
+function fillCatchUp_(db, s) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('fill_catchup_done') === 'YES') return;
+  let checked = []; try { checked = JSON.parse(props.getProperty('fill_checked') || '[]'); } catch (e) {}
+  const me = me_();
+  const todo = db.rows.filter(c => /@/.test(c.Name) && c.EmailThreadIds && checked.indexOf(c.ID) < 0);
+  todo.slice(0, 30).forEach(c => {
+    checked.push(c.ID);
+    c.EmailThreadIds.split(',').filter(Boolean).reverse().some(t => {
+      try {
+        const m = GmailApp.getThreadById(t).getMessages().reverse().find(x => {
+          const f = addr_(x.getFrom()); return f && f.indexOf(me) < 0 && !isBounceMsg_(f, x.getSubject());
+        });
+        if (!m) return false;
+        applyFill_(db, c, m.getFrom(), ownText_(m.getPlainBody() || '', s), s);
+        return true;
+      } catch (e) { return false; }
+    });
+  });
+  props.setProperty('fill_checked', JSON.stringify(checked));
+  if (todo.length <= 30) props.setProperty('fill_catchup_done', 'YES');
 }
 
 /** Bounce notices often arrive as separate messages; match them to contacts by address. */
@@ -2161,4 +2223,4 @@ function api_newHelperLink(name) {
 }
 
 /* for local testing with node */
-if (typeof module !== 'undefined') module.exports = { emailStillDue_: emailStillDue_, oneEmailPerAddress_: oneEmailPerAddress_, hasAddr_: hasAddr_, mergeNotes_: mergeNotes_, replyKeepsClosed_: replyKeepsClosed_, resultDays_: resultDays_, mineList_: mineList_, settingsSections_: settingsSections_, settingsPatch_: settingsPatch_, toHtml_: toHtml_, emailCap_: emailCap_, mergePatch_: mergePatch_, isSeparate_: isSeparate_, helperPool_: helperPool_, helperNote_: helperNote_, helperTexts_: helperTexts_, srcGroup_: srcGroup_, emailOrder_: emailOrder_, sourceLine_: sourceLine_, HELPER_ACTIONS: HELPER_ACTIONS, scoreContact: scoreContact, normPhone_: normPhone_, extractPeople: extractPeople, isAutoReply_: isAutoReply_, sendBlock_: sendBlock_, yomTovDates_: yomTovDates_, yomTovNear_: yomTovNear_, emailChangePatch_: emailChangePatch_, pickTheirs_: pickTheirs_, addr_: addr_, isBounceFrom_: isBounceFrom_, isBounceMsg_: isBounceMsg_, bounceInfo_: bounceInfo_, oldEmails_: oldEmails_, ownText_: ownText_, planImport_: planImport_, csvRows_: csvRows_, parseCommand_: parseCommand_, nameMatches_: nameMatches_, threadHasReply_: threadHasReply_ };
+if (typeof module !== 'undefined') module.exports = { emailStillDue_: emailStillDue_, oneEmailPerAddress_: oneEmailPerAddress_, hasAddr_: hasAddr_, mergeNotes_: mergeNotes_, replyKeepsClosed_: replyKeepsClosed_, resultDays_: resultDays_, mineList_: mineList_, settingsSections_: settingsSections_, settingsPatch_: settingsPatch_, toHtml_: toHtml_, emailCap_: emailCap_, mergePatch_: mergePatch_, isSeparate_: isSeparate_, helperPool_: helperPool_, helperNote_: helperNote_, helperTexts_: helperTexts_, srcGroup_: srcGroup_, emailOrder_: emailOrder_, sourceLine_: sourceLine_, HELPER_ACTIONS: HELPER_ACTIONS, scoreContact: scoreContact, normPhone_: normPhone_, extractPeople: extractPeople, isAutoReply_: isAutoReply_, sendBlock_: sendBlock_, yomTovDates_: yomTovDates_, yomTovNear_: yomTovNear_, emailChangePatch_: emailChangePatch_, pickTheirs_: pickTheirs_, addr_: addr_, isBounceFrom_: isBounceFrom_, isBounceMsg_: isBounceMsg_, bounceInfo_: bounceInfo_, oldEmails_: oldEmails_, ownText_: ownText_, planImport_: planImport_, csvRows_: csvRows_, parseCommand_: parseCommand_, nameMatches_: nameMatches_, fillFromReply_: fillFromReply_, threadHasReply_: threadHasReply_ };

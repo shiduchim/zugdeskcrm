@@ -178,7 +178,7 @@ t('toHtml_: only your WhatsApp number opens WhatsApp; the Israeli number opens t
   assert.ok(A.toHtml_('052-7963273', 'HE').includes('wa.me/972527963273'));   // default unchanged
 });
 const SETROWS = [['Key', 'Value', 'Explanation'], ['— AUTOPILOT —', '', ''], ['AUTO_EMAIL', 'OFF', 'on/off'], ['EMAILS_PER_DAY', '10', 'Max per day'],
-  ['— TODAY PLAN —', '', ''], ['WA_PER_DAY', '10', ''], ['EMAIL_BODY_HE', 'שלום', ''], ['MY_PHONE', '052-796-3273', '']];
+  ['— TODAY PLAN —', '', ''], ['WA_PER_DAY', '10', ''], ['EMAIL_BODY_HE', 'שלום', ''], ['MY_PHONE', '050-111-2233', '']];
 t('settingsSections_: groups rows under their headers, with explanations', () => {
   const s = A.settingsSections_(SETROWS);
   assert.deepStrictEqual(s.map(x => x.title), ['Autopilot', 'Today plan']);
@@ -293,6 +293,24 @@ t('Yom Tov: dates match the Hebrew calendar; day before / of / after blocked', (
   assert.ok(A.yomTovNear_('2027-01-01') === '');
   assert.ok(A.sendBlock_(3, 10, '2027-06-10', {}));                      // Erev Shavuot
   assert.ok(A.yomTovNear_('2026-12-31') === '' && A.yomTovNear_('2027-09-30') === '');
+});
+t('fillFromReply_: name from From, her own phone only, never overwrite', () => {
+  const mine = ['972501112233', '12125550100'];
+  const c = { Name: 'sara.levi@example.com', Phone1: '', Phone2: '', Country: '' };
+  let p = A.fillFromReply_(c, '"Moshe and Sara Levi" <sara.levi@example.com>', 'Hi,\nCould you send me photos, please?', mine);
+  assert.deepStrictEqual(p, { Name: 'Moshe and Sara Levi' });
+  p = A.fillFromReply_(c, 'Sara Levi <m@x.com>', 'Thanks!\nSara Levi 054-123-4567', mine);
+  assert.strictEqual(p.Phone1, '054-1234567'); assert.strictEqual(p.Country, 'Israel');
+  p = A.fillFromReply_(c, 'Sara <m@x.com>', 'You can call me at 050-765-4321', mine);
+  assert.strictEqual(p.Phone1, '050-7654321');
+  p = A.fillFromReply_(c, 'Sara <m@x.com>', 'Try Rivka Cohen 052-111-2222, she is good', mine);
+  assert.ok(!p.Phone1);                                                   // a referral, not her
+  p = A.fillFromReply_(c, 'Sara <m@x.com>', '050-111-2233', mine);
+  assert.ok(!p.Phone1);                                                   // our own number
+  p = A.fillFromReply_({ Name: 'Sara Levi', Phone1: '054-1234567', Phone2: '', Country: 'Israel' }, 'Other Name <m@x.com>', '054-123-4567', mine);
+  assert.deepStrictEqual(p, {});                                          // real name kept, known phone skipped
+  p = A.fillFromReply_(c, 'sara.levi@example.com', '', mine);
+  assert.deepStrictEqual(p, {});                                          // no display name
 });
 console.log(n + ' checks passed');
 
@@ -434,5 +452,23 @@ t('Yom Tov: dates match the Hebrew calendar; day before / of / after blocked', (
   assert.ok(A.yomTovNear_('2027-01-01') === '');
   assert.ok(A.sendBlock_(3, 10, '2027-06-10', {}));                      // Erev Shavuot
   assert.ok(A.yomTovNear_('2026-12-31') === '' && A.yomTovNear_('2027-09-30') === '');
+});
+t('fillFromReply_: name from From, her own phone only, never overwrite', () => {
+  const mine = ['972501112233', '12125550100'];
+  const c = { Name: 'sara.levi@example.com', Phone1: '', Phone2: '', Country: '' };
+  let p = A.fillFromReply_(c, '"Moshe and Sara Levi" <sara.levi@example.com>', 'Hi,\nCould you send me photos, please?', mine);
+  assert.deepStrictEqual(p, { Name: 'Moshe and Sara Levi' });
+  p = A.fillFromReply_(c, 'Sara Levi <m@x.com>', 'Thanks!\nSara Levi 054-123-4567', mine);
+  assert.strictEqual(p.Phone1, '054-1234567'); assert.strictEqual(p.Country, 'Israel');
+  p = A.fillFromReply_(c, 'Sara <m@x.com>', 'You can call me at 050-765-4321', mine);
+  assert.strictEqual(p.Phone1, '050-7654321');
+  p = A.fillFromReply_(c, 'Sara <m@x.com>', 'Try Rivka Cohen 052-111-2222, she is good', mine);
+  assert.ok(!p.Phone1);                                                   // a referral, not her
+  p = A.fillFromReply_(c, 'Sara <m@x.com>', '050-111-2233', mine);
+  assert.ok(!p.Phone1);                                                   // our own number
+  p = A.fillFromReply_({ Name: 'Sara Levi', Phone1: '054-1234567', Phone2: '', Country: 'Israel' }, 'Other Name <m@x.com>', '054-123-4567', mine);
+  assert.deepStrictEqual(p, {});                                          // real name kept, known phone skipped
+  p = A.fillFromReply_(c, 'sara.levi@example.com', '', mine);
+  assert.deepStrictEqual(p, {});                                          // no display name
 });
 console.log(n + ' checks passed');
