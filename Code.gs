@@ -650,7 +650,8 @@ function card_(c, s, lean) {
     waUrl: mob && !lean ? 'https://api.whatsapp.com/send?phone=' + mob.intl + '&text=' + encodeURIComponent(waText_(c, s, lang)) : '',
     doneToday: (c.LastContact || '').slice(0, 10) === today_(),
     source: c.Source, sourceRef: c.SourceRef, closeReason: c.CloseReason, attempts: c.Attempts, rank: sc.score,
-    helpers: c.Helpers || '', country: c.Country || '', type: c.Type || '', hot: c.Hot === 'YES'
+    helpers: c.Helpers || '', country: c.Country || '', type: c.Type || '', hot: c.Hot === 'YES',
+    photoSent: lean ? false : photoState_(c.ID).sent
   };
 }
 
@@ -715,6 +716,7 @@ function api_today(rebuild) {
       { asideBy: String(c.Helpers).replace(/^set aside:\s*/i, ''), asideWhy: ((c.Notes || '').split('\n').reverse().find(l => /Not for us/.test(l)) || '').replace(/^.*Not for us:\s*/, '') })),
     counts: counts,
     photos: (() => { try { return recentPhotos_(); } catch (e) { return []; } })(),
+    photoAsked: autoPhotoOn_(s) ? [] : photoQueue_().map(id => byId[id]).filter(c => c && c.Status !== 'Closed').map(c => card_(c, s)),
     autoEmail: String(s.AUTO_EMAIL).toUpperCase() === 'ON',
     profiles: { HE: s.PROFILE_HE || '', RU: s.PROFILE_RU || '', EN: s.PROFILE_EN || '' },
     references: { HE: s.REFERENCES_HE || '', RU: s.REFERENCES_RU || '', EN: s.REFERENCES_EN || '' },
@@ -1305,7 +1307,8 @@ function api_status() {
     perDay: capToday_(s), perDayMax: num_(s, 'EMAILS_PER_DAY_MAX', 40), days: s.EMAIL_DAYS, hours: s.EMAIL_START_HOUR + ':00–' + s.EMAIL_END_HOUR + ':00',
     queue: queue, sent: by('Sent'), followedUp: by('Followed up'), replied: by('Replied'), bounced: by('Bounced'),
     bouncesToday: parseInt(props.getProperty('bounce_' + t) || '0', 10), pausedReason: props.getProperty('paused_reason') || props.getProperty('send_problem') || '',
-    lastRun: props.getProperty('last_run') || '', me: me_(), sheetUrl: ss_().getUrl()
+    lastRun: props.getProperty('last_run') || '', me: me_(), sheetUrl: ss_().getUrl(),
+    autoPhoto: autoPhotoOn_(s), photosSent: photoSent_().length
   };
 }
 
@@ -1414,28 +1417,70 @@ function sendPhotos_() {
   let q = photoQueue_();
   if (!q.length) return;
   const s = settings_();
-  if (/^no$/i.test(String(s.AUTO_PHOTO || 'YES').trim())) return;
+  if (!autoPhotoOn_(s)) return;   // off: they show on Today as "Asked for your photo" with a Send photo button
   const now = new Date(), hour = parseInt(Utilities.formatDate(now, TZ, 'H'), 10);
   if (list_(s, 'EMAIL_DAYS').indexOf(Utilities.formatDate(now, TZ, 'EEE')) < 0 || canSendNow_(s)) return;
   if (hour < num_(s, 'EMAIL_START_HOUR', 9) || hour >= num_(s, 'EMAIL_END_HOUR', 19)) return;
   const photo = profilePhoto_();
   if (!photo) { log_(null, 'Email', 'Photo not sent', 'no image in Drive folder "zugdeskcrm – Profile"'); return; }
-  const blob = photo.getBlob(), db = loadContacts_(), dnc = dnc_(), sent = photoSent_();
+  const db = loadContacts_(), dnc = dnc_(), sent = photoSent_();
   const save = () => { props.setProperty('photo_queue', JSON.stringify(q)); props.setProperty('photo_sent', JSON.stringify(sent)); };
   q.slice(0, 10).forEach(id => {
     q = q.filter(x => x !== id);
     const c = db.rows.find(x => x.ID === id);
     if (!c || sent.indexOf(id) >= 0) return save();
     if (c.Status === 'Closed' || blocked_(c, dnc) || !isShadchan_(c)) { log_(c, 'Email', 'Photo not sent', 'closed / Do-not-contact / not a shadchan'); return save(); }
-    const theirs = theirLastMessage_(c);
-    if (!theirs) { log_(c, 'Email', 'Photo not sent', 'no email from them to reply to'); return save(); }
-    const lang = pickLang_(c, s);
-    const body = fill_(s['PHOTO_TEXT_' + lang] || s.PHOTO_TEXT_HE || '{sender}', { sender: s.SENDER_NAME });
-    theirs.reply(body, { name: s.SENDER_NAME, htmlBody: toHtml_(body, lang, waOk_(s)), attachments: [blob.copyBlob()] });   // a Gmail error stops the run before save(): the person stays queued for next hour
-    sent.push(id); save(); countSend_();
-    patchContact_(db, c, { LastContact: now_(), LastChannel: 'Email' });
-    log_(c, 'Email', 'Photo sent', lang);
+    if (!theirLastMessage_(c)) { log_(c, 'Email', 'Photo not sent', 'no email from them to reply to'); return save(); }
+    sendPhotoTo_(c, s, db, photo, false);   // a Gmail error stops the run before save(): the person stays queued for next hour
+    sent.push(id); save();
   });
+}
+/** Sends the photo to one contact: a reply in their own thread, or (by hand only) a new email. */
+function sendPhotoTo_(c, s, db, photo, allowNew) {
+  const lang = pickLang_(c, s), theirs = theirLastMessage_(c);
+  const body = fill_(s['PHOTO_TEXT_' + lang] || s.PHOTO_TEXT_HE || '{sender}', { sender: s.SENDER_NAME });
+  const opts = { name: s.SENDER_NAME, htmlBody: toHtml_(body, lang, waOk_(s)), attachments: [photo.getBlob().copyBlob()] };
+  if (theirs) theirs.reply(body, opts);
+  else if (allowNew) GmailApp.sendEmail(c.Email.trim(), { HE: 'תמונה', RU: 'Фото', EN: 'Photo' }[lang] + ' – ' + s.SENDER_NAME, body, opts);
+  else throw new Error('no email from them to reply to');
+  countSend_();
+  patchContact_(db, c, { LastContact: now_(), LastChannel: 'Email' });
+  log_(c, 'Email', 'Photo sent', lang + (theirs ? '' : ', new email'));
+}
+function autoPhotoOn_(s) { return !/^no$/i.test(String(s.AUTO_PHOTO || 'YES').trim()); }
+
+/** Send photo button on the contact card / Today (works when the automatic photo is off too). */
+function api_sendPhoto(id) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const s = settings_(), db = loadContacts_(), c = db.rows.find(r => r.ID === id);
+    if (!c) throw new Error('Contact not found');
+    if (!validEmail_(c.Email)) throw new Error('No email address for this person');
+    if (c.Status === 'Closed' || blocked_(c, dnc_())) throw new Error('This person is closed or on the Do-not-contact list');
+    if (c.EmailStatus === 'Bounced') throw new Error('Email to this address failed before');
+    const stop = canSendNow_(s); if (stop) throw new Error(stop);
+    const photo = profilePhoto_();
+    if (!photo) throw new Error('No photo in the Drive folder "zugdeskcrm – Profile"');
+    sendPhotoTo_(c, s, db, photo, true);
+    const props = PropertiesService.getScriptProperties(), sent = photoSent_();
+    if (sent.indexOf(id) < 0) { sent.push(id); props.setProperty('photo_sent', JSON.stringify(sent)); }
+    props.setProperty('photo_queue', JSON.stringify(photoQueue_().filter(x => x !== id)));
+    PHOTO_MEMO_ = null;
+    return card_(c, s);
+  } finally { lock.releaseLock(); }
+}
+/** "Not now" on an "Asked for your photo" card: off the list, nothing sent. */
+function api_photoSkip(id) {
+  PropertiesService.getScriptProperties().setProperty('photo_queue', JSON.stringify(photoQueue_().filter(x => x !== id)));
+  const c = loadContacts_().rows.find(r => r.ID === id);
+  log_(c || { ID: id, Name: '' }, 'Email', 'Photo not sent', 'owner: not now');
+  return true;
+}
+function api_setAutoPhoto(on) { setSetting_('AUTO_PHOTO', on ? 'YES' : 'NO'); return api_status(); }
+let PHOTO_MEMO_ = null;
+function photoState_(id) {
+  if (!PHOTO_MEMO_) PHOTO_MEMO_ = { sent: photoSent_(), queue: photoQueue_() };
+  return { sent: PHOTO_MEMO_.sent.indexOf(id) >= 0, asked: PHOTO_MEMO_.queue.indexOf(id) >= 0 };
 }
 /** Today: photos sent in the last 3 days (from the Log). */
 function recentPhotos_() {

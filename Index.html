@@ -496,6 +496,11 @@ function renderToday(){
       + `<div class="sub" dir="auto">${esc([c.city, c.specialty].filter(Boolean).join(' • '))}</div><div class="sub" dir="auto">${esc(c.asideBy)}: ${esc(c.asideWhy || 'Not for us')}</div>`
       + `<div class="actions"><button class="btn" onclick="asideAgree('${c.id}')">Agree, set aside</button><button class="btn quiet" onclick="asideKeep('${c.id}')">Keep</button></div></div>`).join('');
   }
+  if ((T.photoAsked||[]).length){
+    h += `<h2>Asked for your photo</h2>` + T.photoAsked.map(c => `<div class="card" id="pa-${c.id}"><div class="name" dir="auto" onclick="openContact('${c.id}')">${esc(c.name)}</div>`
+      + `<div class="sub" dir="auto">${esc([c.city, c.specialty].filter(Boolean).join(' • '))}</div>`
+      + `<div class="actions"><button class="btn primary" onclick="sendPhoto('${c.id}')">Send photo</button><button class="btn quiet" onclick="photoSkip('${c.id}')">Not now</button></div></div>`).join('');
+  }
   if ((T.photos||[]).length){
     h += `<h2>Your photo was sent</h2>` + T.photos.map(p => `<div class="card" onclick="openContact('${p.id}')"><div class="name" dir="auto">${esc(p.name)}</div><div class="sub">Photo sent by email · ${esc(p.when)}</div></div>`).join('');
   }
@@ -804,6 +809,7 @@ function renderSheet(c, keepScroll){
           ${c.waUrl?`<a class="btn primary" href="${c.waUrl}" target="_blank">WhatsApp with message</a>`:''}
           ${c.email?`<a class="btn" href="mailto:${esc(c.email)}">Email</a>`:''}
           <button class="btn" onclick="copyProfile('${c.lang}')">Copy profile</button>
+          ${c.email && c.emailStatus!=='Bounced' && c.status!=='Closed'?`<button class="btn" onclick="sendPhoto('${c.id}', ${c.photoSent})">${c.photoSent?'Send photo again':'Send photo'}</button>`:''}
           ${(references.HE||references.EN||references.RU)?`<button class="btn quiet" onclick="copyRefs('${c.lang}')">Copy references</button>`:''}
         </div>
         ${noteBox(c.id,'sn-')}
@@ -1167,6 +1173,11 @@ function renderEmail(s){
       </div>
       <p class="meta">Sending from ${esc(s.me)}${s.lastRun?' • last check '+esc(s.lastRun):''}</p>
     </div>
+    <h2>My photo</h2>
+    <div class="card">
+      <div class="switch"><div><b>${s.autoPhoto?'Sent automatically':'I send it myself'}</b><div class="meta">${s.autoPhoto?'When a shadchan asks for your photo, it is sent in her email thread (once per person).':'People who ask for your photo show on Today with a Send photo button.'}${s.photosSent?' • sent to '+s.photosSent:''}</div></div>
+      <button class="btn ${s.autoPhoto?'':'primary'}" onclick="setAutoPhoto(${!s.autoPhoto})">${s.autoPhoto?'Turn off':'Turn on'}</button></div>
+    </div>
     <div class="row">
       <button class="btn" onclick="testEmail()">Send test email to me</button>
       <button class="btn" onclick="checkNow()">Check for replies now</button>
@@ -1177,6 +1188,15 @@ async function setAuto(on){
   if(on && !confirm('Start sending emails automatically (Sun–Thu, up to the daily limit)?')) return;
   try{ renderEmail(await run('api_setAutopilot', on)); toast(on?'Autopilot on':'Autopilot off'); }catch(e){ fail(e); }
 }
+async function setAutoPhoto(on){ try{ renderEmail(await run('api_setAutoPhoto', on)); toast(on?'Photo: automatic':'Photo: you send it yourself'); }catch(e){ fail(e); } }
+async function sendPhoto(id, again){
+  if(!confirm(again ? 'Your photo was already sent to this person. Send it again?' : 'Send your photo to this person by email?')) return;
+  try{ await run('api_sendPhoto', id); toast('Photo sent');
+    if (T && T.photoAsked) T.photoAsked = T.photoAsked.filter(x => x.id !== id);
+    if (sheetId === id && $('#sheet').classList.contains('open')) openContact(id); else if (T) renderToday();
+  }catch(e){ fail(e); }
+}
+async function photoSkip(id){ try{ await run('api_photoSkip', id); T.photoAsked = T.photoAsked.filter(x => x.id !== id); renderToday(); }catch(e){ fail(e); } }
 async function testEmail(){ try{ toast(await run('api_testEmail')); }catch(e){ fail(e); } }
 async function checkNow(){ toast('Checking Gmail…'); try{ renderEmail(await run('api_checkNow')); toast('Done'); }catch(e){ fail(e); } }
 

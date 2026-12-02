@@ -136,3 +136,4 @@ _Phone: multiple Google accounts → use Samsung Internet (or another browser) l
 - [ ] Helper: a guessed ID outside her list → "Not on your list".
 - [ ] Photo on request: `Photo__Commands.csv` (id,name,sendphoto) → Log "Photo queued" → next hourly run (Sun–Thu 9–19, not Yom Tov ±1) replies in her thread with the photo from "zugdeskcrm – Profile"; Today shows "Your photo was sent"; second command for the same person fails "photo already sent".
 - [x] Yom Tov (Israel, computed): Yom Tov day, day before and day after block all sending (node test vs Hebrew calendar 2000–2100).
+- [ ] Photo switch: Email screen → My photo → Turn off → a queued person shows on Today "Asked for your photo"; Send photo sends, Not now removes. Contact card "Send photo" (confirm) works with the switch off; after sending it says "Send photo again".
