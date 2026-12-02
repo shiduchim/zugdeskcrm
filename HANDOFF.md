@@ -1,5 +1,11 @@
 # Handoff
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-03_
+
+## Now (2026-12-03) — Suggestions list + helper fix live
+- Live: private Suggestions list (Settings → Suggestions; card button "Suggestions from this shadchan"). User has not tried it yet.
+- Live: helper "After call" keeps called people until a result is saved (myOpen_). Mom's tab now shows 9 (30 Nov calls). Mom must tap a result for each; then check results arrive in the main app.
+- Offered, no answer: check/fix bad name translations in helper Tr tab (e.g. סוקולוב פרידה → "Прощание Соколова", should be "Соколов Фрида").
+- Next: email trail on the contact card (plan first, wait for OK), then reply box / send photo, then bounce view in the app (bounce steps 1+2 done).
 
 ## Now (2026-12-02, later) — Photo on request + Yom Tov block (deploy 0a321d7 OK)
 - Live: `sendphoto` command → queue → hourly job replies in her thread with the Profile photo (once per person, Sun–Thu 9–19). Today: "Your photo was sent". Settings rows AUTO_PHOTO, PHOTO_TEXT_HE/RU/EN added on next run (schema 9).
