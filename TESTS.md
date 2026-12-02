@@ -138,3 +138,4 @@ _Phone: multiple Google accounts → use Samsung Internet (or another browser) l
 - [x] Yom Tov (Israel, computed): Yom Tov day, day before and day after block all sending (node test vs Hebrew calendar 2000–2100).
 - [ ] Photo switch: Email screen → My photo → Turn off → a queued person shows on Today "Asked for your photo"; Send photo sends, Not now removes. Contact card "Send photo" (confirm) works with the switch off; after sending it says "Send photo again".
 - Fill from replies: a reply with a From name renames a contact whose Name was just her email; a referral's phone is never taken as hers; real names are never overwritten (node test `fillFromReply_`). Live: Log shows "Filled from email".
+- Rest: no hourly job / backup Friday 12:00 – Saturday night and Yom Tov ± 1 day; next run searches Gmail back to the last scan (node test `restBlock_ / scanDays_`).

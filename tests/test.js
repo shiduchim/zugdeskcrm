@@ -312,6 +312,15 @@ t('fillFromReply_: name from From, her own phone only, never overwrite', () => {
   p = A.fillFromReply_(c, 'sara.levi@example.com', '', mine);
   assert.deepStrictEqual(p, {});                                          // no display name
 });
+t('restBlock_ / scanDays_: whole app rests on Shabbat and Yom Tov, catches up after', () => {
+  assert.ok(A.restBlock_(5, 12, '2027-01-01') && A.restBlock_(6, 22, '2027-01-02'));
+  assert.ok(!A.restBlock_(5, 11, '2027-01-01') && !A.restBlock_(7, 9, '2027-01-03'));
+  assert.ok(A.restBlock_(3, 10, '2027-06-10'));                          // Erev Shavuot
+  assert.strictEqual(A.scanDays_(0, 1e12), 3);
+  assert.strictEqual(A.scanDays_(1e12 - 3600e3, 1e12), 3);
+  assert.strictEqual(A.scanDays_(1e12 - 5 * 864e5, 1e12), 6);
+  assert.strictEqual(A.scanDays_(1e12 - 40 * 864e5, 1e12), 14);
+});
 console.log(n + ' checks passed');
 
 // source line: book contacts only (referral wins)
@@ -470,5 +479,14 @@ t('fillFromReply_: name from From, her own phone only, never overwrite', () => {
   assert.deepStrictEqual(p, {});                                          // real name kept, known phone skipped
   p = A.fillFromReply_(c, 'sara.levi@example.com', '', mine);
   assert.deepStrictEqual(p, {});                                          // no display name
+});
+t('restBlock_ / scanDays_: whole app rests on Shabbat and Yom Tov, catches up after', () => {
+  assert.ok(A.restBlock_(5, 12, '2027-01-01') && A.restBlock_(6, 22, '2027-01-02'));
+  assert.ok(!A.restBlock_(5, 11, '2027-01-01') && !A.restBlock_(7, 9, '2027-01-03'));
+  assert.ok(A.restBlock_(3, 10, '2027-06-10'));                          // Erev Shavuot
+  assert.strictEqual(A.scanDays_(0, 1e12), 3);
+  assert.strictEqual(A.scanDays_(1e12 - 3600e3, 1e12), 3);
+  assert.strictEqual(A.scanDays_(1e12 - 5 * 864e5, 1e12), 6);
+  assert.strictEqual(A.scanDays_(1e12 - 40 * 864e5, 1e12), 14);
 });
 console.log(n + ' checks passed');

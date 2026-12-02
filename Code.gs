@@ -127,6 +127,7 @@ function ensureTrigger_() {
 
 /** Daily copy of the whole sheet to Drive; keeps the last 30. Also tidies old daily counters. */
 function dailyBackup() {
+  if (restNow_()) return;
   const props = PropertiesService.getScriptProperties();
   let folder = null;
   try { folder = DriveApp.getFolderById(props.getProperty('BACKUP_ID')); } catch (e) {}
@@ -1387,6 +1388,7 @@ function api_checkNow() { runJob_(scanReplies_); return api_status(); }
 /* ------------------------------------------------------------------ */
 
 function hourlyJob() {
+  if (restNow_()) return;   // the whole app rests on Shabbat and Yom Tov (+ day before/after); Sunday catches up
   runJob_(() => {
     try { importInbox_(); } catch (e) { log_(null, 'Import', 'Import inbox error', String(e)); }
     scanReplies_();
@@ -1703,6 +1705,20 @@ function yomTovNear_(date) {
   }
   return '';
 }
+/** The whole app rests (no Gmail, no sheet changes): Friday 12:00 – Saturday night, Yom Tov + the day before and after. Pure; tested. */
+function restBlock_(dow, hour, date) {
+  if (dow === 6 || (dow === 5 && hour >= 12)) return 'Shabbat';
+  return yomTovNear_(date);
+}
+function restNow_() {
+  const now = new Date();
+  return restBlock_(Number(Utilities.formatDate(now, TZ, 'u')), Number(Utilities.formatDate(now, TZ, 'H')), today_());
+}
+/** How many days back to search Gmail: 3 normally, more after a rest (long Yom Tov + Shabbat), max 14. Pure; tested. */
+function scanDays_(lastMs, nowMs) {
+  if (!lastMs) return 3;
+  return Math.min(14, Math.max(3, Math.ceil((nowMs - lastMs) / 864e5) + 1));
+}
 function canSendNow_(s) {
   const now = new Date();
   return sendBlock_(Number(Utilities.formatDate(now, TZ, 'u')), Number(Utilities.formatDate(now, TZ, 'H')), today_(), s);
@@ -1779,6 +1795,7 @@ function addr_(from) { const m = String(from).match(/<([^>]+)>/); return (m ? m[
 function scanReplies_() {
   const db = loadContacts_(), s = settings_(), dnc = dnc_();
   const me = me_();
+  const days = scanDays_(parseInt(PropertiesService.getScriptProperties().getProperty('last_scan') || '0', 10), Date.now());
   const watch = db.rows.filter(c => c.EmailThreadIds && ['Sent', 'Followed up', 'Replied', 'Asked'].indexOf(c.EmailStatus) >= 0);
   const byThread = {}, byEmail = {};
   watch.forEach(c => {
@@ -1787,7 +1804,7 @@ function scanReplies_() {
   });
   if (watch.length) {
     // one search: everything from other people in the last 3 days (covers replies in our threads AND brand-new emails)
-    const threads = GmailApp.search('newer_than:3d -from:me', 0, 200);
+    const threads = GmailApp.search('newer_than:' + days + 'd -from:me', 0, 300);
     const all = threads.length ? GmailApp.getMessagesForThreads(threads) : [];
     const found = new Map();
     threads.forEach((th, i) => {
@@ -1853,7 +1870,8 @@ function scanReplies_() {
       });
     }
   }
-  scanBounces_(db);
+  PropertiesService.getScriptProperties().setProperty('last_scan', String(Date.now()));
+  scanBounces_(db, Math.max(5, days));
   try { fillCatchUp_(db, s); } catch (e) { log_(null, 'Email', 'Fill catch-up error', String(e).slice(0, 200)); }
 }
 
@@ -1918,9 +1936,9 @@ function fillCatchUp_(db, s) {
 }
 
 /** Bounce notices often arrive as separate messages; match them to contacts by address. */
-function scanBounces_(db) {
+function scanBounces_(db, days) {
   const seen = GmailApp.getUserLabelByName(LABEL + '/bounce-seen') || GmailApp.createLabel(LABEL + '/bounce-seen');
-  const threads = GmailApp.search('from:(' + BOUNCE_SEARCH + ') newer_than:5d -label:' + LABEL + '-bounce-seen', 0, 30);
+  const threads = GmailApp.search('from:(' + BOUNCE_SEARCH + ') newer_than:' + (days || 5) + 'd -label:' + LABEL + '-bounce-seen', 0, 30);
   const props = PropertiesService.getScriptProperties();
   let done = []; try { done = JSON.parse(props.getProperty('bounce_ids') || '[]'); } catch (e) {}
   threads.forEach(th => {
@@ -2223,4 +2241,4 @@ function api_newHelperLink(name) {
 }
 
 /* for local testing with node */
-if (typeof module !== 'undefined') module.exports = { emailStillDue_: emailStillDue_, oneEmailPerAddress_: oneEmailPerAddress_, hasAddr_: hasAddr_, mergeNotes_: mergeNotes_, replyKeepsClosed_: replyKeepsClosed_, resultDays_: resultDays_, mineList_: mineList_, settingsSections_: settingsSections_, settingsPatch_: settingsPatch_, toHtml_: toHtml_, emailCap_: emailCap_, mergePatch_: mergePatch_, isSeparate_: isSeparate_, helperPool_: helperPool_, helperNote_: helperNote_, helperTexts_: helperTexts_, srcGroup_: srcGroup_, emailOrder_: emailOrder_, sourceLine_: sourceLine_, HELPER_ACTIONS: HELPER_ACTIONS, scoreContact: scoreContact, normPhone_: normPhone_, extractPeople: extractPeople, isAutoReply_: isAutoReply_, sendBlock_: sendBlock_, yomTovDates_: yomTovDates_, yomTovNear_: yomTovNear_, emailChangePatch_: emailChangePatch_, pickTheirs_: pickTheirs_, addr_: addr_, isBounceFrom_: isBounceFrom_, isBounceMsg_: isBounceMsg_, bounceInfo_: bounceInfo_, oldEmails_: oldEmails_, ownText_: ownText_, planImport_: planImport_, csvRows_: csvRows_, parseCommand_: parseCommand_, nameMatches_: nameMatches_, fillFromReply_: fillFromReply_, threadHasReply_: threadHasReply_ };
+if (typeof module !== 'undefined') module.exports = { emailStillDue_: emailStillDue_, oneEmailPerAddress_: oneEmailPerAddress_, hasAddr_: hasAddr_, mergeNotes_: mergeNotes_, replyKeepsClosed_: replyKeepsClosed_, resultDays_: resultDays_, mineList_: mineList_, settingsSections_: settingsSections_, settingsPatch_: settingsPatch_, toHtml_: toHtml_, emailCap_: emailCap_, mergePatch_: mergePatch_, isSeparate_: isSeparate_, helperPool_: helperPool_, helperNote_: helperNote_, helperTexts_: helperTexts_, srcGroup_: srcGroup_, emailOrder_: emailOrder_, sourceLine_: sourceLine_, HELPER_ACTIONS: HELPER_ACTIONS, scoreContact: scoreContact, normPhone_: normPhone_, extractPeople: extractPeople, isAutoReply_: isAutoReply_, sendBlock_: sendBlock_, restBlock_: restBlock_, scanDays_: scanDays_, yomTovDates_: yomTovDates_, yomTovNear_: yomTovNear_, emailChangePatch_: emailChangePatch_, pickTheirs_: pickTheirs_, addr_: addr_, isBounceFrom_: isBounceFrom_, isBounceMsg_: isBounceMsg_, bounceInfo_: bounceInfo_, oldEmails_: oldEmails_, ownText_: ownText_, planImport_: planImport_, csvRows_: csvRows_, parseCommand_: parseCommand_, nameMatches_: nameMatches_, fillFromReply_: fillFromReply_, threadHasReply_: threadHasReply_ };
