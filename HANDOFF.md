@@ -28,7 +28,7 @@ Done and live (commits up to a6f7ca6, deploy OK):
 - Gmail: label "Bounces" (Label_3) created; the 6 inbox bounce threads labelled + archived. Never trash bounces.
 
 Bounce request, next steps (one at a time, wait for "done"; plain English; no "+" in button labels; no red):
-1. Label + archive the other ~33 bounce threads: `from:(mailer-daemon OR postmaster OR MicrosoftExchange329e71ec88ae4615bbc36ab6ce41109e) -label:Bounces` (add Bounces, remove INBOX; never trash). Report the count.
+1. DONE 2026-12-02: 33 bounce threads labelled Bounces + archived.
 2. Give the Gmail filter steps (same search; Skip Inbox, Mark as read, label Bounces, Never send to Spam, also apply to matching; NOT Delete).
 3. Short bounce view in the app: address + one-line reason, buttons on top, "Show the full bounce message" folded, "probably fine" note for temporary ones.
 
