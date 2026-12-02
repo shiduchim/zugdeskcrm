@@ -29,7 +29,7 @@ Done and live (commits up to a6f7ca6, deploy OK):
 
 Bounce request, next steps (one at a time, wait for "done"; plain English; no "+" in button labels; no red):
 1. DONE 2026-12-02: 33 bounce threads labelled Bounces + archived.
-2. Give the Gmail filter steps (same search; Skip Inbox, Mark as read, label Bounces, Never send to Spam, also apply to matching; NOT Delete).
+2. DONE 2026-12-02: Gmail filter for bounces set up by user.
 3. Short bounce view in the app: address + one-line reason, buttons on top, "Show the full bounce message" folded, "probably fine" note for temporary ones.
 
 Then the main plan (approved): 3 email trail on the card (read-only bubbles) → 4 reply box with "attach my photo" tick → 5 Send my photo (email attach; WhatsApp via navigator.share with file, else download; no public Drive link) → 6 polish (reply from Closed doesn't reopen; Spam search for replies; "address needed" list on Email screen).
