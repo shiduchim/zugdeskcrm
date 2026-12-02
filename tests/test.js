@@ -238,6 +238,15 @@ t('parseCommand_: valid close / note / set', () => {
   assert.strictEqual(A.parseCommand_({ id: 'C0012', name: 'x', action: 'set', field: 'nextdate', value: '2026-12-01' }).cmd.field, 'NextDate');
   assert.ok(A.parseCommand_({ id: 'C0012', name: 'x', action: 'note', value: 'spoke Sunday' }).ok);
 });
+t('parseCommand_: suggestion needs the person name in field', () => {
+  const r = A.parseCommand_({ id: 'C0012', name: 'רחל כהן', action: 'suggestion', field: 'Chana L.', value: 'Jerusalem, 38' });
+  assert.ok(r.ok); assert.strictEqual(r.cmd.field, 'Chana L.'); assert.strictEqual(r.cmd.value, 'Jerusalem, 38');
+  assert.ok(!A.parseCommand_({ id: 'C0012', name: 'x', action: 'suggestion', value: 'no name' }).ok);
+});
+t('nextProposalId_: P0001 first, then max+1', () => {
+  assert.strictEqual(A.nextProposalId_([]), 'P0001');
+  assert.strictEqual(A.nextProposalId_(['P0001', 'P0007', '']), 'P0008');
+});
 t('parseCommand_: refuses bad id, no name, unknown action, unsafe field, bad values', () => {
   assert.ok(!A.parseCommand_({ id: '12', name: 'x', action: 'close' }).ok);
   assert.ok(!A.parseCommand_({ id: 'C0012', name: '', action: 'close' }).ok);

@@ -18,7 +18,7 @@ Not done: formula-prefix escaping (skipped: sheets are text format). Follow-up e
 
 Next steps (in order):
 1. Queued 2026-12-02: `Chat 2026-12-02 orgs__Commands.csv` → C1576, C1578, C1585 = Organization; C1580 closed "Not active". Check it was renamed "4 done".
-2. Private Suggestions list (who was suggested, by which shadchan, status).
+2. Suggestions list BUILT 2026-12-02 (tab Proposals, Settings → Suggestions, card button, chat action `suggestion`: id,name,suggestion,<person name>,<details>). User to try it.
 3. Then the older plan below (bounce steps, email trail, reply box, send photo).
 
 ## Now (2026-11-25/26) — email + bounce work (from ClickCRM ideas)

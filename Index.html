@@ -263,6 +263,9 @@ function openSettings(){
     <h2>Contacts</h2>
     <div class="card"><div class="meta">Add many people at once from a file or a copied table. Nobody is added twice.</div>
       <div class="row"><button class="btn primary" onclick="openImport()">Import contacts</button></div></div>
+    <h2>Suggestions</h2>
+    <div class="card"><div class="meta">Private: who was suggested to you, by which shadchan, and what happened.</div>
+      <div class="row"><button class="btn primary" onclick="openProposals()">Suggestions</button></div></div>
     <h2>Separate lists</h2>
     <div class="card"><div class="meta">Kept apart from your shadchanim: never in Contacts, search, counts or Today, and never contacted automatically.</div>
       <div class="row"><button class="btn" onclick="openSeparate('Organization')">Organizations</button><button class="btn" onclick="openSeparate('Other')">Never answered</button></div></div>
@@ -290,6 +293,56 @@ function renderSeparate(){
     ${list.length ? list.slice(0,200).map(c=>`<button class="crow" dir="auto" onclick="openContact('${c.id}')"><span class="nm">${esc(c.name)}</span>
       <span class="sub">${esc([c.email, c.country, c.lastContact && c.lastContact.slice(0,10)].filter(Boolean).join(' · '))}</span></button>`).join('')
       : `<div class="empty">Nothing here yet.</div>`}`;
+}
+
+/* ---------- Suggestions (private) ---------- */
+const P_STATUS = ['New','Looking into it','Met','Not for me','Closed'];
+let PROP = null, propFrom = '', propQ = '', propOpen = '';
+async function openProposals(fromId){
+  sheetId = null; histReq++; propFrom = fromId || ''; propQ = ''; propOpen = '';
+  $('#sheetInner').innerHTML = `<div class="top"><button class="btn" onclick="closeProposals()">Back</button><span class="status">Suggestions</span></div><div class="loading">Loading…</div>`;
+  $('#sheet').classList.add('open'); $('#sheet').scrollTop = 0;
+  try { PROP = await run('api_proposals'); renderProposals(); } catch(e){ fail(e); }
+}
+function closeProposals(){ if (propFrom) openContact(propFrom); else openSettings(); }
+function propFromName(){ const c = CARDS[propFrom]; return c ? c.name : ''; }
+function renderProposals(){
+  const q = propQ.toLowerCase();
+  const list = PROP.filter(p => (!propFrom || p.FromID===propFrom) && (!q || (p.Name+' '+p.Details+' '+p.FromName+' '+p.Notes+' '+p.Status).toLowerCase().indexOf(q)>=0));
+  const title = propFrom ? 'Suggestions from ' + propFromName() : 'Suggestions';
+  $('#sheetInner').innerHTML = `<div class="top"><button class="btn" onclick="closeProposals()">Back</button><span class="status" dir="auto">${esc(title)} (${list.length})</span></div>
+    <h2>Add a suggestion</h2>
+    <div class="card">
+      <label for="pp-name">Name</label><input id="pp-name" dir="auto">
+      <label for="pp-det">Details (optional)</label><input id="pp-det" dir="auto" placeholder="e.g. city, age, background">
+      ${propFrom ? '' : `<label for="pp-from">Suggested by (optional)</label><input id="pp-from" dir="auto">`}
+      <div class="row"><button class="btn primary" onclick="addProposal()">Save</button></div>
+    </div>
+    ${propFrom ? `<div class="row"><button class="btn" onclick="propFrom='';renderProposals()">Show all suggestions</button></div>` : ''}
+    <input id="pp-q" dir="auto" placeholder="Search" value="${esc(propQ)}" oninput="propQ=this.value;renderProposals();const i=$('#pp-q');i.focus();i.setSelectionRange(i.value.length,i.value.length)" style="margin:8px 0">
+    ${list.length ? list.map(p => propCard(p)).join('') : '<div class="empty">Nothing here yet.</div>'}`;
+}
+function propCard(p){
+  const sub = [p.Details, p.FromName && ('from ' + p.FromName), p.When && p.When.slice(0,10)].filter(Boolean).join(' · ');
+  if (propOpen !== p.ID) return `<button class="crow" dir="auto" onclick="propOpen='${p.ID}';renderProposals()"><span class="nm">${esc(p.Name)}</span>
+    <span class="sub">${esc(p.Status)}${sub ? ' · ' + esc(sub) : ''}</span></button>`;
+  return `<div class="card">
+    <p class="name" dir="auto" style="font-size:17px">${esc(p.Name)}</p>
+    <div class="meta" dir="auto">${esc(sub)}</div>
+    <div class="seg" style="flex-wrap:wrap;margin-top:8px">${P_STATUS.map(st => `<button class="btn ${p.Status===st?'on':''}" onclick="saveProposal('${p.ID}',{Status:'${st}'})">${st}</button>`).join('')}</div>
+    <label for="pp-notes">Notes</label><textarea id="pp-notes" dir="auto">${esc(p.Notes)}</textarea>
+    <div class="row"><button class="btn primary" onclick="saveProposal('${p.ID}',{Notes:$('#pp-notes').value})">Save notes</button>
+      <button class="btn" onclick="propOpen='';renderProposals()">Close</button></div>
+  </div>`;
+}
+async function addProposal(){
+  const d = { name: $('#pp-name').value.trim(), details: $('#pp-det').value.trim(),
+    fromId: propFrom, fromName: propFrom ? propFromName() : ($('#pp-from') ? $('#pp-from').value.trim() : '') };
+  if (!d.name) return toast('Add a name');
+  try { PROP = await run('api_addProposal', d); toast('Saved'); renderProposals(); } catch(e){ fail(e); }
+}
+async function saveProposal(id, patch){
+  try { PROP = await run('api_saveProposal', id, patch); toast('Saved'); renderProposals(); } catch(e){ fail(e); }
 }
 
 /* ---------- helpers (friends and family who call for you) ---------- */
@@ -873,6 +926,10 @@ function renderSheet(c, keepScroll){
           <label for="r-city">City (optional)</label><input id="r-city" dir="auto">
           <div class="row"><button class="btn primary" onclick="addReferral('${c.id}')">Add recommended shadchan</button></div>
         </div>
+
+        <h2>They suggested someone</h2>
+        <div class="card"><div class="meta">Kept private in your Suggestions list.</div>
+          <div class="row"><button class="btn primary" onclick="openProposals('${c.id}')">Suggestions from this shadchan</button></div></div>
 
         <h2>They sent a list or file</h2>
         <div class="card">

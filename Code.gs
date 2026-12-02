@@ -13,7 +13,10 @@ const C_HEADERS = ['ID','Name','City','Sector','Specialty','Languages','Symbol',
   'EmailStatus','EmailSentAt','EmailFollowupAt','EmailThreadIds','EmailLastSeen','Lang','Boost','CrossedOut','InZugDesk','Notes',
   'AskedReferralsAt','Type','Helpers','Country','Hot'];
 const S_HEADERS = ['When','FromID','FromName','Name','Phone','Phone2','Email','Text','Status','ContactID'];
-const SCHEMA = '9';
+const SCHEMA = '10';
+/** Private list of people suggested to me (never in the index file, helpers or any export). */
+const P_HEADERS = ['ID','When','Name','Details','FromID','FromName','Status','Notes','Updated'];
+const P_STATUS = ['New','Looking into it','Met','Not for me','Closed'];
 
 /** Adds new tabs/columns/settings to an older sheet without touching existing data. */
 function schema_() {
@@ -62,6 +65,9 @@ function schema_() {
   if (s.PHOTO_TEXT_HE === undefined) st.appendRow(['PHOTO_TEXT_HE', 'שלום,\nמצורפת התמונה שלי, כפי שביקשת.\nתודה רבה!\n{sender}', 'Short line sent with the photo (Hebrew).']);
   if (s.PHOTO_TEXT_RU === undefined) st.appendRow(['PHOTO_TEXT_RU', 'Здравствуйте,\nкак вы просили, прилагаю свою фотографию.\nБольшое спасибо!\n{sender}', 'Short line sent with the photo (Russian).']);
   if (s.PHOTO_TEXT_EN === undefined) st.appendRow(['PHOTO_TEXT_EN', 'Hello,\nAs you asked, my photo is attached.\nThank you very much!\n{sender}', 'Short line sent with the photo (English).']);
+  // v10: private Suggestions list
+  const pr = ensureSheet_('Proposals', P_HEADERS);
+  pr.getRange(1, 1, pr.getMaxRows(), pr.getMaxColumns()).setNumberFormat('@');
   p.setProperty('schema', SCHEMA);
 }
 
@@ -1151,7 +1157,9 @@ function parseCommand_(r) {
   const fk = String(r.field || '').trim(), field = CMD_FIELDS.find(f => f.toLowerCase() === fk.toLowerCase()) || '';
   if (!/^C\d{4,}$/.test(id)) return { ok: false, why: 'bad id "' + id + '"' };
   if (!name) return { ok: false, why: id + ' no name given' };
-  if (['close','reopen','delete','restore','note','set','sendphoto'].indexOf(action) < 0) return { ok: false, why: id + ' unknown action "' + action + '"' };
+  if (['close','reopen','delete','restore','note','set','sendphoto','suggestion'].indexOf(action) < 0) return { ok: false, why: id + ' unknown action "' + action + '"' };
+  // suggestion: id/name = the shadchan, field = the suggested person's name, value = short details
+  if (action === 'suggestion') return fk ? { ok: true, cmd: { id: id, name: name, action: action, field: fk, value: value } } : { ok: false, why: id + ' suggestion needs the person\'s name in "field"' };
   if (action === 'note' && !value) return { ok: false, why: id + ' empty note' };
   if (action === 'set') {
     if (!field) return { ok: false, why: id + ' field not allowed "' + fk + '"' };
@@ -1216,6 +1224,9 @@ function applyCommand_(cmd, source) {
     const q = photoQueue_();
     if (q.indexOf(c.ID) < 0) { q.push(c.ID); PropertiesService.getScriptProperties().setProperty('photo_queue', JSON.stringify(q)); }
     log_(c, 'Email', 'Photo queued', (cmd.value || 'asked for a photo') + by);
+  } else if (cmd.action === 'suggestion') {
+    addProposal_({ name: cmd.field, details: cmd.value, fromId: c.ID, fromName: c.Name });
+    log_(c, 'Chat', 'Suggestion added', by.trim());
   } else if (cmd.action === 'delete') {
     const del = ensureSheet_('Deleted', db.head.concat(['DeletedAt']));
     const dhead = del.getRange(1, 1, 1, del.getLastColumn()).getValues()[0].map(String);
@@ -1294,6 +1305,47 @@ function api_addReceived(d) {
 function api_markReceived(row, imported) {
   ss_().getSheetByName('Received').getRange(row, 7).setValue(imported ? 'YES' : '');
   return api_received();
+}
+
+/* ---------- Suggestions (private): people shadchanim suggested to me ---------- */
+function proposalSheet_() { return ss_().getSheetByName('Proposals') || ensureSheet_('Proposals', P_HEADERS); }
+/** Pure: next P-id from existing ids. */
+function nextProposalId_(ids) {
+  const n = ids.map(x => parseInt(String(x).replace(/\D/g, ''), 10) || 0).reduce((a, b) => Math.max(a, b), 0);
+  return 'P' + String(n + 1).padStart(4, '0');
+}
+function addProposal_(d) {
+  const name = String(d.name || '').trim();
+  if (!name) throw new Error('Add a name');
+  const sh = proposalSheet_(), last = sh.getLastRow();
+  const ids = last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(r => r[0]) : [];
+  const row = [nextProposalId_(ids), now_(), name, String(d.details || '').trim(), d.fromId || '', String(d.fromName || '').trim(), 'New', String(d.notes || '').trim(), now_()];
+  sh.getRange(last + 1, 1, 1, row.length).setNumberFormat('@').setValues([row]);
+  return row[0];
+}
+function api_proposals() {
+  const sh = proposalSheet_(), vals = sh.getDataRange().getValues(), head = vals[0].map(String);
+  return vals.slice(1).filter(r => r[0]).map((r, i) => {
+    const o = { row: i + 2 }; head.forEach((h, j) => (o[h] = str_(r[j]))); return o;
+  }).reverse();
+}
+function api_addProposal(d) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { addProposal_(d); } finally { lock.releaseLock(); }
+  return api_proposals();
+}
+/** Update status / notes / details of one suggestion (matched by ID, so a moved row is never overwritten). */
+function api_saveProposal(id, p) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = proposalSheet_(), vals = sh.getDataRange().getValues(), head = vals[0].map(String);
+    const i = vals.findIndex((r, k) => k > 0 && String(r[0]) === id);
+    if (i < 0) throw new Error('Suggestion not found');
+    if (p.Status !== undefined && P_STATUS.indexOf(p.Status) < 0) throw new Error('Bad status');
+    ['Name','Details','Status','Notes'].forEach(k => { if (p[k] !== undefined) sh.getRange(i + 1, head.indexOf(k) + 1).setValue(String(p[k])); });
+    sh.getRange(i + 1, head.indexOf('Updated') + 1).setValue(now_());
+  } finally { lock.releaseLock(); }
+  return api_proposals();
 }
 
 function api_status() {
@@ -2241,4 +2293,4 @@ function api_newHelperLink(name) {
 }
 
 /* for local testing with node */
-if (typeof module !== 'undefined') module.exports = { emailStillDue_: emailStillDue_, oneEmailPerAddress_: oneEmailPerAddress_, hasAddr_: hasAddr_, mergeNotes_: mergeNotes_, replyKeepsClosed_: replyKeepsClosed_, resultDays_: resultDays_, mineList_: mineList_, settingsSections_: settingsSections_, settingsPatch_: settingsPatch_, toHtml_: toHtml_, emailCap_: emailCap_, mergePatch_: mergePatch_, isSeparate_: isSeparate_, helperPool_: helperPool_, helperNote_: helperNote_, helperTexts_: helperTexts_, srcGroup_: srcGroup_, emailOrder_: emailOrder_, sourceLine_: sourceLine_, HELPER_ACTIONS: HELPER_ACTIONS, scoreContact: scoreContact, normPhone_: normPhone_, extractPeople: extractPeople, isAutoReply_: isAutoReply_, sendBlock_: sendBlock_, restBlock_: restBlock_, scanDays_: scanDays_, yomTovDates_: yomTovDates_, yomTovNear_: yomTovNear_, emailChangePatch_: emailChangePatch_, pickTheirs_: pickTheirs_, addr_: addr_, isBounceFrom_: isBounceFrom_, isBounceMsg_: isBounceMsg_, bounceInfo_: bounceInfo_, oldEmails_: oldEmails_, ownText_: ownText_, planImport_: planImport_, csvRows_: csvRows_, parseCommand_: parseCommand_, nameMatches_: nameMatches_, fillFromReply_: fillFromReply_, threadHasReply_: threadHasReply_ };
+if (typeof module !== 'undefined') module.exports = { emailStillDue_: emailStillDue_, oneEmailPerAddress_: oneEmailPerAddress_, hasAddr_: hasAddr_, mergeNotes_: mergeNotes_, replyKeepsClosed_: replyKeepsClosed_, resultDays_: resultDays_, mineList_: mineList_, settingsSections_: settingsSections_, settingsPatch_: settingsPatch_, toHtml_: toHtml_, emailCap_: emailCap_, mergePatch_: mergePatch_, isSeparate_: isSeparate_, helperPool_: helperPool_, helperNote_: helperNote_, helperTexts_: helperTexts_, srcGroup_: srcGroup_, emailOrder_: emailOrder_, sourceLine_: sourceLine_, HELPER_ACTIONS: HELPER_ACTIONS, scoreContact: scoreContact, normPhone_: normPhone_, extractPeople: extractPeople, isAutoReply_: isAutoReply_, sendBlock_: sendBlock_, restBlock_: restBlock_, scanDays_: scanDays_, yomTovDates_: yomTovDates_, yomTovNear_: yomTovNear_, emailChangePatch_: emailChangePatch_, pickTheirs_: pickTheirs_, addr_: addr_, isBounceFrom_: isBounceFrom_, isBounceMsg_: isBounceMsg_, bounceInfo_: bounceInfo_, oldEmails_: oldEmails_, ownText_: ownText_, planImport_: planImport_, csvRows_: csvRows_, parseCommand_: parseCommand_, nameMatches_: nameMatches_, fillFromReply_: fillFromReply_, threadHasReply_: threadHasReply_, nextProposalId_: nextProposalId_ };
