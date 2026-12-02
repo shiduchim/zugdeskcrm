@@ -4,7 +4,7 @@ _Last updated: 2026-12-02_
 ## Now (2026-12-02, later) — Photo on request + Yom Tov block (deploy 0a321d7 OK)
 - Live: `sendphoto` command → queue → hourly job replies in her thread with the Profile photo (once per person, Sun–Thu 9–19). Today: "Your photo was sent". Settings rows AUTO_PHOTO, PHOTO_TEXT_HE/RU/EN added on next run (schema 9).
 - Live: no sending on Israeli Yom Tov, the day before and the day after (computed).
-- Scheduled task "Shidduch photo check" (trig_011oQ5MWmBxP5CWRCcMWNL2m), Sun–Thu 9:47 + 17:47 Israel. It was created WITHOUT connectors → user must add Gmail + Google Drive to it in claude.ai (step pending). Asks for a different/full photo → note + NextDate today, nothing sent.
+- Scheduled task "Shidduch photo check" (trig_011oQ5MWmBxP5CWRCcMWNL2m), Sun–Thu 9:47 + 17:47 Israel. Gmail + Google Drive connectors added (checked 2026-12-02). Asks for a different/full photo → note + NextDate today, nothing sent.
 - Check after first real case: Log "Photo queued" / "Photo sent"; Settings → App settings shows PHOTO_TEXT_*.
 
 ## Now (2026-12-02) — Fable review fixes live, waiting for user checks
