@@ -1485,6 +1485,7 @@ function sendPhotos_() {
     if (!c || sent.indexOf(id) >= 0) return save();
     if (c.Status === 'Closed' || blocked_(c, dnc) || !isShadchan_(c)) { log_(c, 'Email', 'Photo not sent', 'closed / Do-not-contact / not a shadchan'); return save(); }
     if (!theirLastMessage_(c)) { log_(c, 'Email', 'Photo not sent', 'no email from them to reply to'); return save(); }
+    if (photoAlreadySent_(c)) { sent.push(id); log_(c, 'Email', 'Photo not sent', 'you already sent her a photo'); return save(); }
     sendPhotoTo_(c, s, db, photo, false);   // a Gmail error stops the run before save(): the person stays queued for next hour
     sent.push(id); save();
   });
@@ -1500,6 +1501,12 @@ function sendPhotoTo_(c, s, db, photo, allowNew) {
   countSend_();
   patchContact_(db, c, { LastContact: now_(), LastChannel: 'Email' });
   log_(c, 'Email', 'Photo sent', lang + (theirs ? '' : ', new email'));
+}
+/** True when I already emailed this person an image myself (by hand or from the app), so the automatic photo is skipped. */
+function photoAlreadySent_(c) {
+  const em = String(c.Email || '').trim();
+  if (!validEmail_(em)) return false;
+  return GmailApp.search('from:me to:' + em + ' has:attachment filename:(jpg OR jpeg OR png OR heic OR webp)', 0, 1).length > 0;
 }
 function autoPhotoOn_(s) { return !/^no$/i.test(String(s.AUTO_PHOTO || 'YES').trim()); }
 

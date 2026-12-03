@@ -141,3 +141,4 @@ _Phone: multiple Google accounts → use Samsung Internet (or another browser) l
 - Rest: no hourly job / backup Friday 12:00 – Saturday night and Yom Tov ± 1 day; next run searches Gmail back to the last scan (node test `restBlock_ / scanDays_`).
 - Suggestions: Settings → Suggestions → add one, change status, save notes; contact card → Suggestions from this shadchan shows only hers; chat command `suggestion` adds a row (Log 'Suggestion added').
 - Helpers: a person the helper tapped Call on stays in her After call tab after 24h until she saves a result or gives them back (myOpen_).
+- Photo on request: if I already emailed her an image (jpg/png/heic/webp, by hand or app), the automatic photo is skipped and she is marked sent (Log 'you already sent her a photo').
