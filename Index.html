@@ -636,6 +636,7 @@ function renderReplies(){
         ${c.photoSent || (CONV[c.id] && CONV[c.id].photoSent) ? '' : `<button class="btn" onclick="sendPhoto('${c.id}',false)">Send my photo</button>`}
         <button class="btn" onclick="act('${c.id}','later','')">Later</button>
         <button class="btn quiet" onclick="notFit('${c.id}')">Not for me</button>
+        <button class="btn quiet" onclick="act('${c.id}','inactive','')">No longer a shadchan</button>
         <button class="btn quiet" onclick="if(confirm('Add her to Do not contact? Nothing will be sent to her again.'))act('${c.id}','stop','')">Asked to stop</button>
       </div>
       <div id="nf-${c.id}"></div>
@@ -824,7 +825,7 @@ async function act(id, action, channel, note){
     const nb = noteEl(id);
     if (!note && nb) note = nb.value.trim();
     const c = remember(await run('api_result', id, action, channel, note||'', ''));
-    const labels={sent:'Marked as sent',spoke:'Saved — spoke',noreach:'Saved — will try again',later:'Moved to later',wrong:'Closed — wrong number',stop:'Added to Do not contact',answered:'Saved',wroteback:'Saved — they wrote back',reopen:'Reopened',notfit:'Set aside — not a fit'};
+    const labels={sent:'Marked as sent',spoke:'Saved — spoke',noreach:'Saved — will try again',later:'Moved to later',wrong:'Closed — wrong number',stop:'Added to Do not contact',answered:'Saved',wroteback:'Saved — they wrote back',reopen:'Reopened',notfit:'Set aside — not a fit',inactive:'Closed — no longer a shadchan'};
     toast(labels[action]||'Saved');
     updateTodayCard(c);
     if (sheetId===id) openContact(id);
@@ -949,7 +950,7 @@ function renderSheet(c, keepScroll){
           <button class="btn" onclick="act('${c.id}','later','')">Later</button>
           <button class="btn" onclick="act('${c.id}','wrong','')">Wrong number</button>
           <button class="btn danger" onclick="stop('${c.id}','')">Do not contact</button>
-          ${c.status!=='Closed'?`<button class="btn quiet" onclick="notFit('${c.id}')">Not for me</button>`:''}
+          ${c.status!=='Closed'?`<button class="btn quiet" onclick="notFit('${c.id}')">Not for me</button><button class="btn quiet" onclick="act('${c.id}','inactive','')">No longer a shadchan</button>`:''}
           ${c.status!=='New'?`<button class="btn quiet" onclick="act('${c.id}','reopen','')">Back to new</button>`:''}
         </div>
         <div id="nf-${c.id}"></div>
