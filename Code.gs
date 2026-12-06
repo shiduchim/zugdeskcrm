@@ -1533,6 +1533,30 @@ function api_sendPhoto(id) {
     return card_(c, s);
   } finally { lock.releaseLock(); }
 }
+/** Replies tab: the email conversation with one person (her threads + any mail to/from her address), oldest first.
+ *  Quoted history and our own template lines are cut, so each bubble shows only what was newly written.
+ *  photoSent = I already emailed her an image (by hand or from the app) -> the UI hides "Send my photo". */
+function api_conversation(id) {
+  const c = loadContacts_().rows.find(r => r.ID === id);
+  if (!c) throw new Error('Contact not found');
+  const s = settings_(), me = String(me_()).toLowerCase(), em = String(c.Email || '').trim().toLowerCase();
+  const threads = {}, add = t => { if (t) threads[t.getId()] = t; };
+  (c.EmailThreadIds || '').split(',').filter(Boolean).forEach(t => { try { add(GmailApp.getThreadById(t)); } catch (e) {} });
+  if (validEmail_(em)) try { GmailApp.search('from:' + em + ' OR to:' + em, 0, 5).forEach(add); } catch (e) {}
+  let photoSent = photoState_(c.ID).sent, msgs = [];
+  Object.keys(threads).forEach(k => threads[k].getMessages().forEach(m => {
+    if (m.isDraft()) return;
+    const from = m.getFrom(), mine = from.toLowerCase().indexOf(me) >= 0;
+    let imgs = 0; try { imgs = m.getAttachments().filter(a => /^image\//.test(a.getContentType())).length; } catch (e) {}
+    if (mine && imgs) photoSent = true;
+    const raw = m.getPlainBody() || '', text = ownText_(raw, s) || (mine ? '' : raw.trim());
+    msgs.push({ mine: mine, from: from.replace(/\s*<.*>$/, '').replace(/"/g, ''), when: m.getDate().getTime(),
+      date: Utilities.formatDate(m.getDate(), TZ, 'd MMM HH:mm'), subject: m.getSubject(),
+      text: text.slice(0, 1500) + (text.length > 1500 ? '…' : ''), images: imgs, template: mine && !text });
+  }));
+  msgs.sort((a, b) => a.when - b.when);
+  return { id: id, photoSent: photoSent, messages: msgs.slice(-12) };
+}
 /** "Not now" on an "Asked for your photo" card: off the list, nothing sent. */
 function api_photoSkip(id) {
   PropertiesService.getScriptProperties().setProperty('photo_queue', JSON.stringify(photoQueue_().filter(x => x !== id)));

@@ -143,3 +143,4 @@ _Phone: multiple Google accounts → use Samsung Internet (or another browser) l
 - Helpers: a person the helper tapped Call on stays in her After call tab after 24h until she saves a result or gives them back (myOpen_).
 - Photo on request: if I already emailed her an image (jpg/png/heic/webp, by hand or app), the automatic photo is skipped and she is marked sent (Log 'you already sent her a photo').
 - Replies tab (bottom bar): everyone who wrote back by email (not Closed), newest first; New chip; What next: I answered / We're talking / Send my photo / Later / Not for me (reason → closed, leaves list) / Asked to stop (confirm → DNC).
+- Replies tab: each card shows the email conversation (last 3, 'Show earlier'); quotes/template cut; 'Send my photo' hidden when I already emailed her an image (by hand or app).

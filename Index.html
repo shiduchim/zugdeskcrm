@@ -57,6 +57,12 @@ h2{font-size:15px;font-weight:600;color:var(--muted);margin:22px 4px 8px}
 .chip{font-size:12.5px;padding:3px 9px;border-radius:999px;background:var(--blue-soft);color:var(--ink)}
 .chip.warn{background:var(--amber-soft)}
 .mine-btn{display:block;width:100%;text-align:start;font:inherit;color:var(--ink);cursor:pointer;min-height:56px}
+.conv{margin:8px 0;display:flex;flex-direction:column;gap:6px}
+.bubble{border-radius:12px;padding:8px 11px;max-width:92%;background:var(--blue-soft)}
+.bubble.me{align-self:flex-end;background:var(--line, rgba(127,127,127,.15))}
+.bubble.them{align-self:flex-start}
+.bmeta{font-size:12.5px;opacity:.75;margin-bottom:3px}
+.btext{white-space:pre-wrap;word-break:break-word;font-size:15px;max-height:260px;overflow:auto}
 .mine-btn .name{margin:0}.hot{color:var(--amber)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
@@ -617,8 +623,9 @@ function renderReplies(){
       <p class="name" dir="auto" onclick="openContact('${c.id}')">${c.needsReply?'<span class="chip">New</span> ':''}${c.hot?'<span class="hot">⭐</span> ':''}${esc(c.name)}</p>
       <div class="meta" dir="auto">${metaLine(c)}</div>
       <div class="status">${esc(c.status)}${c.lastSeen?' · wrote '+esc(daysAgo(c.lastSeen)):''}${c.photoSent?' · photo sent':''}</div>
+      <div class="conv" id="cv-${c.id}">${convHtml(c.id)}</div>
       <div class="row">
-        ${c.gmailUrl?`<a class="btn primary" href="${c.gmailUrl}" target="_blank">Open email</a>`:''}
+        ${c.gmailUrl?`<a class="btn primary" href="${c.gmailUrl}" target="_blank">Open in Gmail</a>`:''}
         ${mob?`<a class="btn" href="${c.waUrl.split('&text=')[0]}" target="_blank">WhatsApp</a>`:''}
         ${tel?`<a class="btn" href="${tel.tel}">Call</a>`:''}
       </div>
@@ -626,7 +633,7 @@ function renderReplies(){
       <div class="row">
         <button class="btn good" onclick="act('${c.id}','answered','')">I answered</button>
         <button class="btn" onclick="act('${c.id}','spoke','')">We’re talking</button>
-        <button class="btn" onclick="sendPhoto('${c.id}',${!!c.photoSent})">${c.photoSent?'Send photo again':'Send my photo'}</button>
+        ${c.photoSent || (CONV[c.id] && CONV[c.id].photoSent) ? '' : `<button class="btn" onclick="sendPhoto('${c.id}',false)">Send my photo</button>`}
         <button class="btn" onclick="act('${c.id}','later','')">Later</button>
         <button class="btn quiet" onclick="notFit('${c.id}')">Not for me</button>
         <button class="btn quiet" onclick="if(confirm('Add her to Do not contact? Nothing will be sent to her again.'))act('${c.id}','stop','')">Asked to stop</button>
@@ -635,6 +642,30 @@ function renderReplies(){
     </div>`;
   }).join('') : `<div class="empty">When a shadchan writes back to your email, she appears here.</div>`;
   $('#v-replies').innerHTML = h;
+  loadConvs(L.map(c=>c.id));
+}
+/* Email conversations for the Replies tab: loaded one by one (5 at a time), kept for this visit. */
+const CONV = {}, CONV_WAIT = new Set();
+function convHtml(id){
+  const v = CONV[id];
+  if (!v) return '<div class="meta">Loading the emails…</div>';
+  if (v.err) return '<div class="meta">Couldn’t load the emails. Use “Open in Gmail”.</div>';
+  if (!v.messages.length) return '<div class="meta">No emails found.</div>';
+  const show = v.all ? v.messages : v.messages.slice(-3);
+  return (v.messages.length > show.length ? `<button class="btn quiet" onclick="CONV['${id}'].all=true;$('#cv-${id}').innerHTML=convHtml('${id}')">Show earlier emails (${v.messages.length-show.length})</button>` : '')
+    + show.map(m => `<div class="bubble ${m.mine?'me':'them'}">
+      <div class="bmeta">${m.mine?'You':esc(m.from)} · ${esc(m.date)}${m.images?' · 📷 '+(m.images>1?m.images+' photos':'photo'):''}</div>
+      ${m.template ? '<div class="meta">Your intro email</div>' : `<div class="btext" dir="auto">${esc(m.text)}</div>`}</div>`).join('');
+}
+async function loadConvs(ids){
+  const todo = ids.filter(id => !CONV[id] && !CONV_WAIT.has(id)); todo.forEach(id => CONV_WAIT.add(id));
+  const one = async id => {
+    try { CONV[id] = await run('api_conversation', id); } catch(e){ CONV[id] = {err:true}; }
+    CONV_WAIT.delete(id);
+    if ($('#v-replies').hidden) return;
+    if (CONV[id].photoSent) renderReplies(); else { const el = $('#cv-'+id); if (el) el.innerHTML = convHtml(id); }
+  };
+  for (let i = 0; i < todo.length; i += 5) await Promise.all(todo.slice(i, i+5).map(one));
 }
 async function setHot(id, on){
   if (busy) return; busy=true;
