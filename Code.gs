@@ -715,6 +715,9 @@ function api_today(rebuild) {
     call: plan.call.map(id => byId[id]).filter(Boolean).map(c => card_(c, s)),
     wa: plan.wa.map(id => byId[id]).filter(Boolean).map(c => card_(c, s)),
     replies: replies.map(c => card_(c, s)),
+    emailReplies: db.rows.filter(c => (c.EmailStatus === 'Replied' || (c.NeedsReply === 'YES' && c.LastChannel === 'Email')) && c.Status !== 'Closed' && !isSeparate_(c))
+      .sort((a, b) => String(b.EmailLastSeen || b.LastContact || '').localeCompare(String(a.EmailLastSeen || a.LastContact || '')))
+      .slice(0, 100).map(c => Object.assign(card_(c, s), { lastSeen: String(c.EmailLastSeen || c.LastContact || '').slice(0, 10) })),
     checkins: checkins.map(c => card_(c, s)),
     asks: asks.map(c => card_(c, s)),
     mine: mineList_(db.rows, c => blocked_(c, dnc)).map(c => card_(c, s)),

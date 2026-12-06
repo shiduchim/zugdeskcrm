@@ -216,9 +216,11 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
   <section id="v-received" hidden></section>
   <section id="v-email" hidden></section>
   <section id="v-mine" hidden></section>
+  <section id="v-replies" hidden></section>
 </main>
 <nav>
   <button data-v="today" class="on">Today</button>
+  <button data-v="replies">Replies</button>
   <button data-v="contacts">Contacts</button>
   <button data-v="received">Received</button>
   <button data-v="email">Email</button>
@@ -498,8 +500,9 @@ async function checkImport(commit){
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
 function show(v){
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v===v));
-  ['today','contacts','received','email','mine'].forEach(x => $('#v-'+x).hidden = x!==v);
+  ['today','contacts','received','email','mine','replies'].forEach(x => $('#v-'+x).hidden = x!==v);
   if (v==='mine') renderMine();
+  if (v==='replies'){ if (T && T.date===todayStr()) renderReplies(); else loadToday().then(renderReplies); }
   if (v==='today'){ if (!T || Date.now()-T.loadedAt > 10*60000 || T.date !== todayStr()) loadToday(); }
   if (v==='contacts') ensureDir();
   if (v==='received') loadReceived();
@@ -602,6 +605,36 @@ function renderMine(){
       </div></div>`;
   }).join('') : `<div class="empty">When a shadchan writes back or you speak, they appear here.</div>`;
   $('#v-mine').innerHTML = h;
+}
+/* ---------- Replies: everyone who wrote back to your emails, newest first, with what-next buttons ---------- */
+function renderReplies(){
+  const L = (T && T.emailReplies) || [];
+  let h = `<h2>Replies to your emails</h2>
+    <p class="meta" style="margin:-4px 4px 10px">Read the email, then tap what happens next. “Not for me” or “Asked to stop” takes her off the list.</p>`;
+  h += L.length ? L.map(c=>{
+    const mob = c.phones.find(p=>p.mobile), tel = c.phones[0];
+    return `<div class="card" id="rp-${c.id}">
+      <p class="name" dir="auto" onclick="openContact('${c.id}')">${c.needsReply?'<span class="chip">New</span> ':''}${c.hot?'<span class="hot">⭐</span> ':''}${esc(c.name)}</p>
+      <div class="meta" dir="auto">${metaLine(c)}</div>
+      <div class="status">${esc(c.status)}${c.lastSeen?' · wrote '+esc(daysAgo(c.lastSeen)):''}${c.photoSent?' · photo sent':''}</div>
+      <div class="row">
+        ${c.gmailUrl?`<a class="btn primary" href="${c.gmailUrl}" target="_blank">Open email</a>`:''}
+        ${mob?`<a class="btn" href="${c.waUrl.split('&text=')[0]}" target="_blank">WhatsApp</a>`:''}
+        ${tel?`<a class="btn" href="${tel.tel}">Call</a>`:''}
+      </div>
+      <label class="meta" style="margin:8px 4px 0;display:block">What next?</label>
+      <div class="row">
+        <button class="btn good" onclick="act('${c.id}','answered','')">I answered</button>
+        <button class="btn" onclick="act('${c.id}','spoke','')">We’re talking</button>
+        <button class="btn" onclick="sendPhoto('${c.id}',${!!c.photoSent})">${c.photoSent?'Send photo again':'Send my photo'}</button>
+        <button class="btn" onclick="act('${c.id}','later','')">Later</button>
+        <button class="btn quiet" onclick="notFit('${c.id}')">Not for me</button>
+        <button class="btn quiet" onclick="if(confirm('Add her to Do not contact? Nothing will be sent to her again.'))act('${c.id}','stop','')">Asked to stop</button>
+      </div>
+      <div id="nf-${c.id}"></div>
+    </div>`;
+  }).join('') : `<div class="empty">When a shadchan writes back to your email, she appears here.</div>`;
+  $('#v-replies').innerHTML = h;
 }
 async function setHot(id, on){
   if (busy) return; busy=true;
@@ -783,6 +816,8 @@ function updateTodayCard(c){
   T.mine = inMine ? (T.mine.some(x=>x.id===c.id) ? swap(T.mine) : [c, ...T.mine]) : T.mine.filter(x=>x.id!==c.id);
   T.mine.sort((a,b)=>(b.hot?1:0)-(a.hot?1:0) || String(b.lastContact||'').localeCompare(String(a.lastContact||'')));
   if (!$('#v-mine').hidden) renderMine();
+  if (T.emailReplies){ T.emailReplies = c.status==='Closed' ? T.emailReplies.filter(x=>x.id!==c.id) : T.emailReplies.map(x => x.id===c.id ? Object.assign({}, c, {lastSeen:x.lastSeen}) : x); }
+  if (!$('#v-replies').hidden) renderReplies();
   renderToday();
 }
 function stop(id, channel){ if(confirm('Never contact this person again (phone, WhatsApp and email)?')) act(id,'stop',channel); }
@@ -1250,6 +1285,8 @@ async function sendPhoto(id, again){
   if(!confirm(again ? 'Your photo was already sent to this person. Send it again?' : 'Send your photo to this person by email?')) return;
   try{ await run('api_sendPhoto', id); toast('Photo sent');
     if (T && T.photoAsked) T.photoAsked = T.photoAsked.filter(x => x.id !== id);
+    if (T && T.emailReplies) T.emailReplies.forEach(x => { if (x.id === id) x.photoSent = true; });
+    if (!$('#v-replies').hidden) renderReplies();
     if (sheetId === id && $('#sheet').classList.contains('open')) openContact(id); else if (T) renderToday();
   }catch(e){ fail(e); }
 }
