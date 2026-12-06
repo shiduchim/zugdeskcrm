@@ -617,7 +617,7 @@ function renderReplies(){
   const L = (T && T.emailReplies) || [];
   let h = `<h2>Replies to your emails</h2>
     <p class="meta" style="margin:-4px 4px 10px">Read the email, then tap what happens next. “Not for me” or “Asked to stop” takes her off the list.</p>`;
-  h += L.length ? L.map(c=>{
+  const one = c=>{
     const mob = c.phones.find(p=>p.mobile), tel = c.phones[0];
     return `<div class="card" id="rp-${c.id}">
       <p class="name" dir="auto" onclick="openContact('${c.id}')">${c.needsReply?'<span class="chip">New</span> ':''}${c.hot?'<span class="hot">⭐</span> ':''}${esc(c.name)}</p>
@@ -631,7 +631,7 @@ function renderReplies(){
       </div>
       <label class="meta" style="margin:8px 4px 0;display:block">What next?</label>
       <div class="row">
-        <button class="btn good" onclick="act('${c.id}','answered','')">I answered</button>
+        ${c.needsReply?`<button class="btn good" onclick="act('${c.id}','answered','')">I answered</button>`:''}
         <button class="btn" onclick="act('${c.id}','spoke','')">We’re talking</button>
         ${c.photoSent || (CONV[c.id] && CONV[c.id].photoSent) ? '' : `<button class="btn" onclick="sendPhoto('${c.id}',false)">Send my photo</button>`}
         <button class="btn" onclick="act('${c.id}','later','')">Later</button>
@@ -640,7 +640,13 @@ function renderReplies(){
       </div>
       <div id="nf-${c.id}"></div>
     </div>`;
-  }).join('') : `<div class="empty">When a shadchan writes back to your email, she appears here.</div>`;
+  };
+  const turn = L.filter(c=>c.needsReply), done = L.filter(c=>!c.needsReply);
+  if (!L.length) h += `<div class="empty">When a shadchan writes back to your email, she appears here.</div>`;
+  else {
+    h += `<h2>Your turn (${turn.length})</h2>` + (turn.length ? turn.map(one).join('') : `<div class="empty">All answered.</div>`);
+    if (done.length) h += `<h2>You answered (${done.length})</h2>` + done.map(one).join('');
+  }
   $('#v-replies').innerHTML = h;
   loadConvs(L.map(c=>c.id));
 }
@@ -662,6 +668,7 @@ async function loadConvs(ids){
   const one = async id => {
     try { CONV[id] = await run('api_conversation', id); } catch(e){ CONV[id] = {err:true}; }
     CONV_WAIT.delete(id);
+    if (CONV[id].card){ const c = remember(CONV[id].card); updateTodayCard(c); return; }   // already answered in Gmail: moves to "You answered"
     if ($('#v-replies').hidden) return;
     if (CONV[id].photoSent) renderReplies(); else { const el = $('#cv-'+id); if (el) el.innerHTML = convHtml(id); }
   };

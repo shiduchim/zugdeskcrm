@@ -1555,7 +1555,17 @@ function api_conversation(id) {
       text: text.slice(0, 1500) + (text.length > 1500 ? '…' : ''), images: imgs, template: mine && !text });
   }));
   msgs.sort((a, b) => a.when - b.when);
-  return { id: id, photoSent: photoSent, messages: msgs.slice(-12) };
+  // Newest email is mine (after one of hers) -> I already answered: move her from "Your turn" to "You answered".
+  let card = null;
+  const last = msgs[msgs.length - 1];
+  if (c.NeedsReply === 'YES' && last && last.mine && msgs.some(m => !m.mine)) {
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const db = loadContacts_(), cc = db.rows.find(r => r.ID === id);
+      if (cc && cc.NeedsReply === 'YES') { applyResult_(s, db, cc, 'answered', 'Email', 'Seen in Gmail: you already answered', ''); card = card_(cc, s); }
+    } finally { lock.releaseLock(); }
+  }
+  return { id: id, photoSent: photoSent, messages: msgs.slice(-12), card: card };
 }
 /** "Not now" on an "Asked for your photo" card: off the list, nothing sent. */
 function api_photoSkip(id) {

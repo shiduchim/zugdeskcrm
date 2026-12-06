@@ -144,3 +144,4 @@ _Phone: multiple Google accounts → use Samsung Internet (or another browser) l
 - Photo on request: if I already emailed her an image (jpg/png/heic/webp, by hand or app), the automatic photo is skipped and she is marked sent (Log 'you already sent her a photo').
 - Replies tab (bottom bar): everyone who wrote back by email (not Closed), newest first; New chip; What next: I answered / We're talking / Send my photo / Later / Not for me (reason → closed, leaves list) / Asked to stop (confirm → DNC).
 - Replies tab: each card shows the email conversation (last 3, 'Show earlier'); quotes/template cut; 'Send my photo' hidden when I already emailed her an image (by hand or app).
+- Replies tab: Your turn / You answered sections; if my email is the newest in the conversation, she moves to You answered automatically (Log 'Seen in Gmail: you already answered', next check-in +14).
