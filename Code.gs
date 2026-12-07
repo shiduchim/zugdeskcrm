@@ -56,7 +56,7 @@ function schema_() {
   if (s.EMAILS_PER_DAY === '20') setSetting_('EMAILS_PER_DAY', '5');   // start slowly; raise over 2–3 weeks
   // v7: automatic weekly increase 10 → 20 → 30 → 40 (well under Gmail's 100/day for scripts)
   if (s.EMAILS_PER_DAY === '5') setSetting_('EMAILS_PER_DAY', '10');
-  if (s.EMAILS_PER_DAY_MAX === undefined) st.appendRow(['EMAILS_PER_DAY_MAX', '40', 'Most emails per day once fully warmed up (Gmail allows scripts 100; stay well below).']);
+  if (s.EMAILS_PER_DAY_MAX === undefined) st.appendRow(['EMAILS_PER_DAY_MAX', '40', 'Most emails per day once fully warmed up (Gmail allows scripts 100; the app always keeps 10 free for replies, photos and alerts).']);
   if (s.EMAIL_RAMP === undefined) st.appendRow(['EMAIL_RAMP', 'YES', 'YES = start at EMAILS_PER_DAY and add that many each week until EMAILS_PER_DAY_MAX. NO = always EMAILS_PER_DAY.']);
   // v8: Hot = a shadchan who is actively working on a suggestion → checked in more often
   if (s.HOT_CHECKIN_DAYS === undefined) st.appendRow(['HOT_CHECKIN_DAYS', '10', 'Hot shadchanim (⭐): check in again after at most this many days.']);
@@ -1668,6 +1668,7 @@ function sendBatch_() {
   const hoursLeft = Math.max(1, num_(s, 'EMAIL_END_HOUR', 19) - hour);
   let budget = Math.min(cap - sentToday, Math.ceil((cap - sentToday) / hoursLeft));
   budget = Math.min(budget, num_(s, 'EMAILS_PER_RUN', 10));   // small runs: never near Google's 6-minute limit
+  try { budget = Math.min(budget, MailApp.getRemainingDailyQuota() - num_(s, 'EMAIL_QUOTA_RESERVE', 10)); } catch (e) {}   // keep room for replies, photos, alerts
   if (budget <= 0) return;
   const bounces = parseInt(props.getProperty('bounce_' + today_()) || '0', 10);
   if (bounces >= num_(s, 'MAX_BOUNCES_PER_DAY', 5)) {
