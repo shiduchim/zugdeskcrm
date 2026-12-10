@@ -1,5 +1,12 @@
 # Handoff
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-10_
+
+## Now (2026-12-10) — new lists uploaded, waiting for the hourly import
+- Uploaded to Import inbox (Drive "zugdeskcrm – Import inbox"): `Shmuel list Sep 2024__Shadchan/Organization.csv` (48+4 new, 27 known), `Gmach Chabad shadchan list__Shadchan/Organization.csv` (6+1 new, 4 known), `Project 252 list 2025__Shadchan.csv` (20 new, 3 known). Each note names its source. Known people only get notes/empty fields; Lang cleared for them.
+- Check next session: files renamed "Imported … N added, N known" and match those numbers (CSVs are only in the scratchpad, never the repo).
+- Ask user: C0168 "דורש" (Organization) is really Devorah (Doris) Levine, a shadchan → set Shadchan? כיוון (Gmach) was put as Organization; שרה כהן (Afula) may duplicate C0128. 2 new emails (Feust, Kramer) will be auto-emailed.
+- Live (pushed, deploy auto): Replies tab (Your turn / You answered, email conversation bubbles, auto "answered" when my email is newest, What next buttons, No longer a shadchan), photo skipped if I already emailed an image, autopilot keeps 10 of Gmail's 100/day free.
+- User set EMAILS_PER_DAY_MAX=80 and EMAILS_PER_DAY=15 (≈60/day now, 75 next week, 80 after). Asked to check the Email screen shows the new number (no answer yet) and to try the Replies tab and No longer a shadchan button on the phone.
 
 ## Now (2026-12-03) — Suggestions list + helper fix live
 - Live: private Suggestions list (Settings → Suggestions; card button "Suggestions from this shadchan"). User has not tried it yet.

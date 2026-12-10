@@ -146,3 +146,4 @@ _Phone: multiple Google accounts → use Samsung Internet (or another browser) l
 - Replies tab: each card shows the email conversation (last 3, 'Show earlier'); quotes/template cut; 'Send my photo' hidden when I already emailed her an image (by hand or app).
 - Replies tab: Your turn / You answered sections; if my email is the newest in the conversation, she moves to You answered automatically (Log 'Seen in Gmail: you already answered', next check-in +14).
 - 'No longer a shadchan' button (Replies card + contact card): Closed, CloseReason 'Not active', leaves Replies/Today, no more emails.
+- Imports from lists: 2026-12-10 Shmuel list, Gmach Chabad list, Project 252 uploaded; verify Import inbox renames 'N added, N known' (48+4, 6+1, 20 new).
