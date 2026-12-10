@@ -13,6 +13,14 @@ t('scoreContact: Chabad + Russian + Tzfat ranks high with chips', () => {
   const r = A.scoreContact({ Specialty: 'חב"ד, דוברי רוסית', Languages: 'ע,ר', City: 'צפת' }, S);
   assert.ok(r.score >= 12); assert.ok(r.why.includes('Chabad')); assert.ok(r.why.includes('In צפת'));
 });
+t('scoreContact: Litvish-only is asked last, but Litvish + Russian/Chabad is not demoted', () => {
+  const lit = A.scoreContact({ Specialty: 'ליטאי', City: 'ירושלים' }, S).score;
+  assert.ok(lit < A.scoreContact({ Specialty: '', City: 'ירושלים' }, S).score);
+  assert.ok(lit < A.scoreContact({ Specialty: '', Phone1: '+14155550123', Country: 'USA' }, S).score);   // below someone outside Israel
+  assert.ok(A.scoreContact({ Specialty: 'ליטאי וחב"ד' }, S).score > lit);
+  assert.ok(A.scoreContact({ Specialty: 'ליטאי', Languages: 'ר' }, S).score > lit);
+  assert.ok(A.scoreContact({ Specialty: 'ליטאי', CrossedOut: 'YES' }, S).score < lit);
+});
 t('scoreContact: age limit below 41 ranks lower', () => assert.ok(A.scoreContact({ Specialty: 'גילאי 20-30' }, S).score < A.scoreContact({ Specialty: '' }, S).score));
 t('scoreContact: Russian speaker above Chabad (not Russian), even with Tzfat + age fit', () => {
   const ru = A.scoreContact({ Languages: 'ע,ר' }, S).score;

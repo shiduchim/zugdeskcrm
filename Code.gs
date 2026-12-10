@@ -424,6 +424,8 @@ function scoreContact(c, s) {
   // Fixed order (user's choice): Israel above outside Israel, then Russian speakers above everyone else (incl. Chabad).
   if (inIsrael_(c)) score += 2000;
   if (ruLang || ruText) score += 1000;
+  // Litvish / Haredi-only contacts (user's choice 2026-12-10): smallest chance, so always after everyone else (but before crossed out).
+  if (!chabad && !ruLang && !ruText && /ליטאי|ליטאים|חזו["״]?א|חסידי|חסידים|ישיבתי/.test(text + ' ' + tag)) { score -= 3000; why.push('Litvish / Haredi (asked last)'); }
   if (c.CrossedOut === 'YES') { score -= W('W_CROSSED_OUT') + 10000; /* probably not active: always last */ why.push('Crossed out in book'); }
   if (c.InZugDesk === 'YES') score -= 1;
   score += parseFloat(c.Boost) || 0;
